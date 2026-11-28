@@ -3,12 +3,10 @@ export const $U = $declare('COMPOSITE')
 
 import * as GccC from '@em.target.compiler/GccC.em'
 import * as LlvmC from '@em.target.compiler/LlvmC.em'
-import * as SeggerC from '@em.target.compiler/SeggerC.em'
 
 export function em$configure() {
     $using(GccC)
     $using(LlvmC)
-    $using(SeggerC)
 }
 
 function shellQuote(value: string) {
@@ -18,7 +16,7 @@ function shellQuote(value: string) {
 type Target = ({ arch?: 'arm', cpu: string, fpu: boolean } | { arch: 'riscv', cpu: string }) & { includeDirs?: string[] }
 
 export function genScript(target: Target, postBuild = '') {
-    const compiler = $property('em.build.Compiler', 'segger')
+    const compiler = $property('em.build.Compiler', 'llvm')
     const tools = $property('em.build.ToolsHome', '')
     const optimize = $property('em.build.Optimize', 'Oz')
     const windows = process.platform === 'win32'
@@ -29,9 +27,6 @@ export function genScript(target: Target, postBuild = '') {
     const riscv = target.arch === 'riscv'
     let profile
     switch (compiler) {
-        case 'segger':
-            profile = riscv ? SeggerC.riscv(suffix) : SeggerC.arm(target.cpu, target.fpu, optimize, suffix)
-            break
         case 'llvm':
             profile = riscv ? LlvmC.riscv(suffix) : LlvmC.arm(target.cpu, target.fpu, suffix)
             break
@@ -39,7 +34,7 @@ export function genScript(target: Target, postBuild = '') {
             profile = riscv ? GccC.riscv(suffix) : GccC.arm(target.cpu, target.fpu, suffix)
             break
         default:
-            throw new Error(`Unknown em.build.Compiler "${compiler}". Use segger, llvm, or gcc.`)
+            throw new Error(`Unknown em.build.Compiler "${compiler}". Use llvm or gcc.`)
     }
     const fpu = !riscv && target.fpu ? 1 : 0
     const out = $outfile('build.sh', 0o755)
