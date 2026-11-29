@@ -1,17 +1,36 @@
 # Changelog
 
+## release-26.12
+
+* Added Energy Efficiency tours (104)
+* Completed the EM•Tours 100-level curriculum
+* Integrated EM•Scope into EM•Builder
+* Added supplied captures and PPK2 workflows
+* Added energy projections and EM•eralds comparisons
+* Generalized SleepyRunner with BusyWait, CoreMark, and Pause
+* Added TI CC27xx distro support for CC2755P10
+* Improved CC23xx SRAM startup and Flash power settings
+* Added Saleae Logic 2 guidance to CoreMark tour 102/08
+* Added tooling links and What's New to EM•Home
+* Removed generated tour screenshots from version control
+* EM•Script CLI pinned to 26.4.3
+* EM•Builder pinned to 26.4.2
+* EM•Scope pinned to 26.2.4
+* TI UniFlash pinned to 9.2.0-a
+
 ## release-26.10
 
 * Added Distro Packages tours (103)
 * Added distro build and register-access workflows
-* Added timers, interrupts, sleep, and GPIO walkthroughs
+* Added timers, interrupts, sleep, and GPIO examples
 * Added distro gallery spanning Raspberry Pi, nRF52, and CC23xx
-* Added Saleae Logic 2 as a PulseView alternative
 * Improved Tour Guide source folding and Content-view reveal
 * Improved board/setup behavior for distro development workflows
-* Added GNU linker-script and map-file VS Code extensions
+* Added GNU linker-script and map-file VS Code support
+* Added Raspberry Pi `load.sh` support for simulator workflows
 * EM•Script pinned to 26.3.4
 * EM•Builder pinned to 26.3.0
+* Validated released tour metadata
 
 ## release-26.09
 
