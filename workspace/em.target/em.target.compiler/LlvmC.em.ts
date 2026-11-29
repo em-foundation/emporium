@@ -21,7 +21,7 @@ LD="$TOOLS/bin/ld.lld${suffix}"
 OBJCOPY="$TOOLS/bin/llvm-objcopy${suffix}"
 OBJDUMP="$TOOLS/bin/llvm-objdump${suffix}"`,
         flags: `${target} -std=gnu++14 ${extraFlags}
-    -ffreestanding -fno-exceptions -fno-unwind-tables -fno-asynchronous-unwind-tables
+    -ffreestanding -nostdinc++ -fno-exceptions -fno-unwind-tables -fno-asynchronous-unwind-tables
     -D__EM_FREESTANDING_HEADERS__`,
         includes: '',
         runtime: `RUNTIME=$("$CC" ${target} --rtlib=compiler-rt -print-libgcc-file-name)
