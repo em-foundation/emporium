@@ -8,7 +8,7 @@
 node_modules/
 /tools/
 .vscode/settings.json
-**/*.jls
+*.jls
 tours.zip
 tours/.screens
 tsconfig.json
