@@ -2,7 +2,7 @@ import '@$$emscript'
 export const $U = $declare('COMPOSITE')
 
 export function em$generate() {
-    let out = $outfile('segger.arm.distro.sandbox/startup.cpp')
+    let out = $outfile('em.distro.sandbox.arm/startup.cpp')
     out.addFrag(`
         |-> #include <stdbool.h>
         |-> #include <stdint.h>
