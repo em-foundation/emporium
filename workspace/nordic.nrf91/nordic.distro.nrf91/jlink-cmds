@@ -1,0 +1,9 @@
+Device NRF9151_XXCA
+SelectInterface SWD
+Speed 4000
+Reset
+Erase
+LoadFile .out/merged.hex
+Reset
+Go
+Exit

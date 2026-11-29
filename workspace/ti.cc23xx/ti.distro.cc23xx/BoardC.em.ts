@@ -1,6 +1,7 @@
 import '@$$emscript'
 export const $U = $declare('COMPOSITE')
 
+import * as Aes128Ecb from '@ti.mcu.cc23xx/Aes128Ecb.em'
 import * as AlarmMgr from '@em.utils/AlarmMgr.em'
 import * as BoardController from '@em.utils/BoardController.em'
 import * as BusyWait from '@em.utils/BusyWait.em'
@@ -18,12 +19,14 @@ import * as Idle from '@ti.mcu.cc23xx/Idle.em'
 import * as LedT from '@em.utils/LedT.em'
 import * as Mcu from '@ti.mcu.cc23xx/Mcu.em'
 import * as OneShot from '@ti.mcu.cc23xx/OneShotGpt3.em'
+import * as OneShotN from '@em.hal/OneShotN.em'
 import * as Poller from '@em.mcu/Poller.em'
+import * as RadioDriver from '@ti.radio.cc23xx/RadioDriver.em'
 import * as Rtc from '@ti.mcu.cc23xx/Rtc.em'
 import * as Uptimer from '@em.utils/UptimerRtc.em'
 import * as UsCounter from '@em.arch.arm/UsCounterSystick.em'
 
-export { CacheStats, OneShot }
+export { CacheStats, OneShot, RadioDriver }
 
 export const AppBut = $clone(ButtonT)
 export const AppButEdge = $clone(EdgeT)
@@ -75,6 +78,7 @@ export function em$configure(): void {
     AppOutPin.pin_num.$$val = brd.pins.appOut
     BoardController.Led.$$dlg = SysLed
     BusyWait.scalar.$$val = 6
+    Common.Aes128.$$dlg = Aes128Ecb
     Common.BusyWait.$$dlg = BusyWait
     Common.ConsoleUart.$$dlg = ConsoleUart0
     Common.GlobalInterrupts.$$dlg = GlobalInterrupts
@@ -99,7 +103,7 @@ export function em$configure(): void {
     FlashCS.pin_num.$$val = brd.pins.extFlashCS
     FlashPICO.pin_num.$$val = brd.pins.extFlashPICO
     FlashPOCI.pin_num.$$val = brd.pins.extFlashPOCI
-    Poller.OneShot.$$dlg = OneShot
+    Poller.OneShot.$$dlg = OneShotN // FIX: busy-wait polling supports LED wink from ISR context, as on Nordic
     SysLed.Pin.$$dlg = SysLedPin
     SysLedPin.pin_num.$$val = brd.pins.sysLed
     Uptimer.Rtc.$$dlg = Rtc
