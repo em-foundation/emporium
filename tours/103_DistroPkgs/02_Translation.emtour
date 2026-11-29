@@ -9,7 +9,7 @@ files:
   - .assets/img-103-02-05.png
   - .assets/img-103-02-06.png
   - .assets/img-103-02-07.png
-  - segger.arm.sandbox:segger.arm.gists.sandbox/Gist00.em.ts
+  - em.sandbox.arm:em.gists.sandbox.arm/Gist00.em.ts
 
 steps:
   - cmds:
@@ -43,8 +43,8 @@ steps:
       This picture captures the steps required to build a virtually empty {[cu]Gist00} pro&shy;gram targeting a skeletal  **EMS** distro.
 
       {[DC,1]} select {[em]Board &ndash; &lt;bare-metal&gt;}<br>
-      {[DC,2]} select {[em]Setup &ndash; segger.arm.sandbox://default}<br>
-      {[DC,3]} locate `segger.arm.gists.sandbox/Gist00.em.ts`<br>
+      {[DC,2]} select {[em]Setup &ndash; em.sandbox.arm://default}<br>
+      {[DC,3]} locate `em.gists.sandbox.arm/Gist00.em.ts`<br>
       {[DC,4]} click the **Build&thinsp;+&thinsp;Load** button and track progress<br>
 
       <div class="em-info">
@@ -55,7 +55,7 @@ steps:
 
       The **OUTPUT** panel shows status of the **EMS** translator {[dc,5]}, the backend C++ compiler {[dc,6]}, and the program loader {[dc,7]}.
 
-      Note that the executable image corresponding to {[cu]Gist00} weighs in at just 156 bytes &ndash; truly tiny code&thinsp;!!
+      Note that the executable image corresponding to {[cu]Gist00} weighs in at just 164 bytes &ndash; truly tiny code&thinsp;!!
 
   - cmds:
       - view 3
