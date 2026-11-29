@@ -7,8 +7,8 @@ source_file: "tours/103_DistroPkgs/04_Registers.emtour"
 title: "Register Access"
 
 source_snapshot:
-  git_sha: "f24c645be72c7cba74d170acfbf9fbe071d989af"
-  generated_at: "2026-10-12T13:29:27.278Z"
+  git_sha: "2785335a621d930af073d9fe5b976ac0ad391dfa"
+  generated_at: "2026-11-26T13:46:48.676Z"
 
 ground_truth:
   stop_count: 9
@@ -115,15 +115,15 @@ steps:
     icon: "sync_arrow_up"
     cmds:
       - "open 6"
-      - "fold 6 9 189"
-      - "fold 6 190 220"
-      - "fold 6 228 2897"
-      - "fold 6 2901 2933"
+      - "fold 6 9 209"
+      - "fold 6 210 240"
+      - "fold 6 248 3728"
+      - "fold 6 3732 3764"
       - "mark 6 A 2"
       - "mark 6 B 5"
-      - "mark 6 C 224"
-      - "mark 6 D 2899"
-      - "mark 6 E 2945"
+      - "mark 6 C 244"
+      - "mark 6 D 3730"
+      - "mark 6 E 3781"
     focus: [6, 1]
     acts:
       []
@@ -132,16 +132,16 @@ steps:
     icon: "$peek"
     cmds:
       - "open 7"
-      - "fold 7 5 12"
-      - "fold 7 17 88"
-      - "fold 7 104 116"
-      - "mark 7 A 14"
-      - "mark 7 B 90"
-      - "mark 7 C 100"
-      - "mark 7 D 104"
-      - "mark 7 E 118"
-      - "mark 7 F 121"
-      - "mark 7 G 124"
+      - "fold 7 5 16"
+      - "fold 7 22 94"
+      - "fold 7 110 122"
+      - "mark 7 A 19"
+      - "mark 7 B 96"
+      - "mark 7 C 106"
+      - "mark 7 D 110"
+      - "mark 7 E 124"
+      - "mark 7 F 127"
+      - "mark 7 G 130"
       - "reveal 7"
     focus: [7, 1]
     acts:
@@ -270,7 +270,7 @@ marker_audit:
     file_raw: "nordic.nrf52:nordic.distro.nrf52/REGS.em.ts"
     file_resolved: "nordic.nrf52/nordic.distro.nrf52/REGS.em.ts"
     label: "C"
-    line: 224
+    line: 244
     expect: "    BAUDRATE: $Reg"
     context_before:
       - "    RXD: $Reg"
@@ -286,7 +286,7 @@ marker_audit:
     file_raw: "nordic.nrf52:nordic.distro.nrf52/REGS.em.ts"
     file_resolved: "nordic.nrf52/nordic.distro.nrf52/REGS.em.ts"
     label: "D"
-    line: 2899
+    line: 3730
     expect: "export const UART_BAUDRATE_BAUDRATE_Baud115200: any = '0x01D7E000UL'"
     context_before:
       - "export const UART_BAUDRATE_BAUDRATE_Baud56000: any = '0x00E50000UL'"
@@ -302,12 +302,12 @@ marker_audit:
     file_raw: "nordic.nrf52:nordic.distro.nrf52/REGS.em.ts"
     file_resolved: "nordic.nrf52/nordic.distro.nrf52/REGS.em.ts"
     label: "E"
-    line: 2945
+    line: 3781
     expect: "export const UART0 = {} as UART_t"
     context_before:
-      - "export const RADIO = {} as RADIO_t"
       - "export const RTC0 = {} as RTC_t"
       - "export const TIMER0 = {} as TIMER_t"
+      - "export const TIMER1 = {} as TIMER_t"
     context_after:
       - "export const UICR = {} as UICR_t"
       - ""
@@ -317,12 +317,12 @@ marker_audit:
     file_raw: "nordic.nrf52:nordic.distro.nrf52/genregs.ts"
     file_resolved: "nordic.nrf52/nordic.distro.nrf52/genregs.ts"
     label: "A"
-    line: 14
+    line: 19
     expect: "    ['UART0', 'UART'],"
     context_before:
-      - "    ['RADIO', 'RADIO'],"
       - "    ['RTC0', 'RTC'],"
       - "    ['TIMER0', 'TIMER'],"
+      - "    ['TIMER1', 'TIMER'],"
     context_after:
       - "    ['UICR', 'UICR'],"
       - "])"
@@ -333,7 +333,7 @@ marker_audit:
     file_raw: "nordic.nrf52:nordic.distro.nrf52/genregs.ts"
     file_resolved: "nordic.nrf52/nordic.distro.nrf52/genregs.ts"
     label: "B"
-    line: 90
+    line: 96
     expect: "meta.addText(`import em from '@$$emscript'\\n`)"
     context_before:
       - "// ---- main ---- //"
@@ -349,7 +349,7 @@ marker_audit:
     file_raw: "nordic.nrf52:nordic.distro.nrf52/genregs.ts"
     file_resolved: "nordic.nrf52/nordic.distro.nrf52/genregs.ts"
     label: "C"
-    line: 100
+    line: 106
     expect: "let src_lines = Fs.readFileSync('inc/nrf52.h', 'utf-8').split('\\n')"
     context_before:
       - "}"
@@ -365,7 +365,7 @@ marker_audit:
     file_raw: "nordic.nrf52:nordic.distro.nrf52/genregs.ts"
     file_resolved: "nordic.nrf52/nordic.distro.nrf52/genregs.ts"
     label: "D"
-    line: 104
+    line: 110
     expect: "    const sname = scanStruct()"
     context_before:
       - "let cur_idx = 0"
@@ -381,7 +381,7 @@ marker_audit:
     file_raw: "nordic.nrf52:nordic.distro.nrf52/genregs.ts"
     file_resolved: "nordic.nrf52/nordic.distro.nrf52/genregs.ts"
     label: "E"
-    line: 118
+    line: 124
     expect: "src_lines = Fs.readFileSync('inc/nrf52_bitfields.h', 'utf-8').split('\\n')"
     context_before:
       - "    }"
@@ -397,7 +397,7 @@ marker_audit:
     file_raw: "nordic.nrf52:nordic.distro.nrf52/genregs.ts"
     file_resolved: "nordic.nrf52/nordic.distro.nrf52/genregs.ts"
     label: "F"
-    line: 121
+    line: 127
     expect: "genConsts()"
     context_before:
       - "src_lines = Fs.readFileSync('inc/nrf52_bitfields.h', 'utf-8').split('\\n')"
@@ -413,7 +413,7 @@ marker_audit:
     file_raw: "nordic.nrf52:nordic.distro.nrf52/genregs.ts"
     file_resolved: "nordic.nrf52/nordic.distro.nrf52/genregs.ts"
     label: "G"
-    line: 124
+    line: 130
     expect: "    meta.print('export const %1 = {} as %2_t\\n', ti, tn)"
     context_before:
       - "genConsts()"
