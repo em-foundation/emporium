@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "program": "em.mark.coremark/CoreMarkC",
+  "board": "silabs.efr32x://EFR32xG22E_EK",
+  "setup": "silabs.efr32x://sram-llvm",
+  "imageSizes": {
+    "text": 4596,
+    "const": 404,
+    "data": 284,
+    "bss": 1484
+  },
+  "acquisition": {
+    "mode": "-S",
+    "voltage": 3,
+    "duration": 6
+  }
+}

@@ -6,7 +6,13 @@ import * as $R from '@silabs.distro.efr32x/REGS.em'
 import * as Debug from '@em.lang/Debug.em'
 import * as McuI from '@em.hal/McuI.em'
 
-export namespace em$meta { }
+const use_sram = $config<bool_t>()
+
+export namespace em$meta {
+    export function em$construct() {
+        use_sram.$$val = $property('em.build.BootFlash', false)
+    }
+}
 
 //>> ---- em$targ ---- <<//
 
@@ -40,6 +46,14 @@ function initDcdc(): void {
 }
 
 export function startup(): void {
+    if (use_sram) {
+        let cache_clock = e$`CMU->CLKEN1 & CMU_CLKEN1_ICACHE0`
+        e$`CMU->CLKEN1_SET = CMU_CLKEN1_ICACHE0`
+        e$`ICACHE0->CTRL_SET = ICACHE_CTRL_CACHEDIS`
+        if (cache_clock == 0) e$`CMU->CLKEN1_CLR = CMU_CLKEN1_ICACHE0`
+        e$`asm volatile ("dsb sy" ::: "memory")`
+        e$`asm volatile ("isb sy" ::: "memory")`
+    }
     initDcdc()
     //
     $R.CMU.CLKEN0_SET.$$ = $R.CMU_CLKEN0_HFXO0

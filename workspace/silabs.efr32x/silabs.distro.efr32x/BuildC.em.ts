@@ -96,9 +96,10 @@ export function em$generate() {
     LinkerC.genScript({
         dmem_flash: { orig: 0x20000000, len: 0x00008000 },
         imem_flash: { orig: 0x00000000, len: 0x00080000 },
-        dmem_sram: { orig: 0x20004000, len: 0x00004000 },
+        dmem_sram: { orig: 0x20000000, len: 0x00004000 },
         imem_sram: { orig: 0x20004000, len: 0x00004000 },
-        lmem_sram: { orig: 0x10000000, len: 0x00004000 },
+        lmem_sram: { orig: 0x00000000, len: 0x00080000 },
+        cmem_sram: { orig: 0, len: 0 },
     }, [], linkerOptions)
     const tools = $property('em.build.ToolsHome', '')
     const ext = (process.platform === 'win32') ? '.exe' : 'Exe'
