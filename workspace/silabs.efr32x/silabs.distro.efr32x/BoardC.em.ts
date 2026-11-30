@@ -1,6 +1,7 @@
 import '@$$emscript'
 export const $U = $declare('COMPOSITE')
 
+import * as AlarmMgr from '@em.utils/AlarmMgr.em'
 import * as BoardController from '@em.utils/BoardController.em'
 import * as BusyWait from '@em.utils/BusyWait.em'
 import * as Common from '@em.mcu/Common.em'
@@ -14,7 +15,8 @@ import * as LedT from '@em.utils/LedT.em'
 import * as Mcu from '@silabs.mcu.efr32x/Mcu.em'
 import * as OneShot from '@silabs.mcu.efr32x/OneShotTimer0.em'
 import * as Poller from '@em.mcu/Poller.em'
-import * as Uptimer from '@em.hal/UptimerN.em'
+import * as Rtc from '@silabs.mcu.efr32x/Rtc.em'
+import * as Uptimer from '@em.utils/UptimerRtc.em'
 import * as UsCounter from '@em.arch.arm/UsCounterSystick.em'
 
 export { OneShot }
@@ -49,6 +51,7 @@ export function em$configure(): void {
     const brd = $board(BRD_DEFAULTS)
     $using(BoardController)
     $using(Console)
+    AlarmMgr.Rtc.$$dlg = Rtc
     AppButPin.pin_num.$$val = brd.pins.appBut
     AppLed.Pin.$$dlg = AppLedPin
     AppLed.active_low.$$val = brd.activeLowLeds
@@ -62,6 +65,7 @@ export function em$configure(): void {
     Common.Idle.$$dlg = Idle
     Common.Mcu.$$dlg = Mcu
     Common.Uptimer.$$dlg = Uptimer
+    Uptimer.Rtc.$$dlg = Rtc
     Common.UsCounter.$$dlg = UsCounter
     ConsoleUart.TxPin.$$dlg = AppOut
     DbgA.pin_num.$$val = brd.pins.sysDbgA
