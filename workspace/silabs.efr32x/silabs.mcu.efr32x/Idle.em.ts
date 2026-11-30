@@ -28,6 +28,10 @@ var cur_level: IdleI.SleepLevel = 0
 
 export function em$startup() {
     $R.EMU.CTRL_CLR.$$ = $R._EMU_CTRL_EM23VSCALE_MASK
+    let syscfg_clock = $R.CMU.CLKEN0.$$ & $R.CMU_CLKEN0_SYSCFG
+    $R.CMU.CLKEN0_SET.$$ = $R.CMU_CLKEN0_SYSCFG
+    e$`SYSCFG->RADIORAMRETNCTRL_SET = SYSCFG_RADIORAMRETNCTRL_SEQRAMRETNCTRL_ALLOFF | SYSCFG_RADIORAMRETNCTRL_FRCRAMRETNCTRL_ALLOFF`
+    if (syscfg_clock == 0) $R.CMU.CLKEN0_CLR.$$ = $R.CMU_CLKEN0_SYSCFG
     $['%%b+']
 }
 
