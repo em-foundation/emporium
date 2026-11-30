@@ -26,7 +26,7 @@ export function em$startup() {
 
 export function disable(): void {
     $R.TIMER0.EN_CLR.$$ = 1
-    Idle.setPauseOnly(false)
+    Idle.setLevel(0)
     IntrVec.NVIC_disable(e$`TIMER0_IRQn`)
 }
 
@@ -41,7 +41,7 @@ export function uenable(usecs: u32, handler: OneShotI.Handler, arg: arg_t): void
 function ustart(usecs: u32, handler: OneShotI.Handler, arg: arg_t) {
     cur_fxn = handler
     cur_arg = arg
-    Idle.setPauseOnly(true)
+    Idle.setLevel(1)
     $R.TIMER0.EN_CLR.$$ = 1
     const pre = 20 << $R._TIMER_CFG_PRESC_SHIFT
     $R.TIMER0.CFG_SET.$$ = pre | $R.TIMER_CFG_OSMEN | $R.TIMER_CFG_MODE_DOWN

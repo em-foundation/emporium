@@ -24,7 +24,7 @@ export namespace em$meta {
 
 //>> ---- em$targ ---- <<//
 
-var cur_pause_only = false
+var cur_level: IdleI.SleepLevel = 0
 
 export function em$startup() {
     $R.EMU.CTRL_SET.$$ = $R.EMU_CTRL_EM23VSCALE_VSCALE0
@@ -48,6 +48,7 @@ function doSleep() {
     IntrVec.PRIMASK_set(1)
     e$`SCB->SCR |= SCB_SCR_SLEEPDEEP_Msk`
     e$`asm volatile ("wfi")`
+    e$`SCB->SCR &= ~SCB_SCR_SLEEPDEEP_Msk`
     // Debug.startup()
     $['%%b']
     for (let cb of sleep_leave_tab) cb()
@@ -55,15 +56,19 @@ function doSleep() {
 }
 
 export function exec() {
-    if (cur_pause_only) {
+    if (cur_level > 0) {
         doPause()
     } else {
         doSleep()
     }
 }
 
-export function setPauseOnly(pause_only: bool_t) {
-    cur_pause_only = pause_only
+export function getLevel(): IdleI.SleepLevel {
+    return cur_level
+}
+
+export function setLevel(level: IdleI.SleepLevel) {
+    cur_level = level
 }
 
 export function wakeup() { }

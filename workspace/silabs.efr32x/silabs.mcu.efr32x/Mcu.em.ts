@@ -10,6 +10,10 @@ export namespace em$meta { }
 
 //>> ---- em$targ ---- <<//
 
+export function isWarm(): bool_t {
+    return false
+}
+
 export function startup(): void {
     //
     $R.CMU.CLKEN0_SET.$$ = $R.CMU_CLKEN0_HFXO0

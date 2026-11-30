@@ -30,23 +30,23 @@ export const DbgD = $clone(GpioT)
 export const SysLed = $clone(LedT)
 export const SysLedPin = $clone(GpioT)
 
-export const BOARD = {
-    /** setting applies to {app,com,sys}Led pins */ activeLowLeds: false,
+export const BRD_DEFAULTS = {
+    activeLowLeds: false,
     pins: {
-        appBut: <i16>0xA00,
-        appLed: <i16>0xC00,
-        appOut: <i16>0xB01,
-        sysDbgA: <i16>0xB02,
-        sysDbgB: <i16>0xB03,
-        sysDbgC: <i16>0xB04,
-        sysDbgD: <i16>0xB00,
-        sysLed: <i16>0xA04,
+        appBut: <i16>-1,
+        appLed: <i16>-1,
+        appOut: <i16>-1,
+        sysDbgA: <i16>-1,
+        sysDbgB: <i16>-1,
+        sysDbgC: <i16>-1,
+        sysDbgD: <i16>-1,
+        sysLed: <i16>-1,
     }
 }
 
 export function em$configure(): void {
     if ($isbare()) return
-    const brd = BOARD
+    const brd = $board(BRD_DEFAULTS)
     $using(BoardController)
     $using(Console)
     AppButPin.pin_num.$$val = brd.pins.appBut
