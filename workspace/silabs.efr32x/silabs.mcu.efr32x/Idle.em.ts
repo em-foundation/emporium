@@ -12,7 +12,12 @@ export type SleepCB = cb_t<[]>
 const sleep_enter_tab = $table<SleepCB>()
 const sleep_leave_tab = $table<SleepCB>()
 
+const retain_8k = $config<bool_t>()
+
 export namespace em$meta {
+    export function em$construct() {
+        retain_8k.$$val = !$property('em.build.BootFlash', false)
+    }
     export function addSleepEnter(cb: SleepCB) {
         sleep_enter_tab.$$add(cb)
     }
@@ -31,6 +36,9 @@ export function em$startup() {
     let syscfg_clock = $R.CMU.CLKEN0.$$ & $R.CMU_CLKEN0_SYSCFG
     $R.CMU.CLKEN0_SET.$$ = $R.CMU_CLKEN0_SYSCFG
     e$`SYSCFG->RADIORAMRETNCTRL_SET = SYSCFG_RADIORAMRETNCTRL_SEQRAMRETNCTRL_ALLOFF | SYSCFG_RADIORAMRETNCTRL_FRCRAMRETNCTRL_ALLOFF`
+    if (retain_8k) {
+        e$`SYSCFG->DMEM0RETNCTRL = SYSCFG_DMEM0RETNCTRL_RAMRETNCTRL_BLK0`
+    }
     if (syscfg_clock == 0) $R.CMU.CLKEN0_CLR.$$ = $R.CMU_CLKEN0_SYSCFG
     $['%%b+']
 }

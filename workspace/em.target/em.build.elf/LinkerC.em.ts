@@ -52,7 +52,7 @@ function genInitArray() {
     `)
 }
 
-export function genScript(mem_segs: MemSegs, xtra_segs: XtraSeg[] = [], options: { initArray?: boolean } = {}) {
+export function genScript(mem_segs: MemSegs, xtra_segs: XtraSeg[] = [], options: { initArray?: boolean, minFlashStack?: u32 } = {}) {
     const use_sram = $property('em.build.BootFlash', false)
     if (!use_sram) {
         const stack_top = $sprintf('0x%08x', mem_segs.dmem_flash.orig + mem_segs.dmem_flash.len)
@@ -121,6 +121,9 @@ export function genScript(mem_segs: MemSegs, xtra_segs: XtraSeg[] = [], options:
             |->     __stack_top__ = ${stack_top};
             |-> }
         `)
+        if (options.minFlashStack) {
+            out.addText(`ASSERT(__stack_top__ - __heap_addr__ >= ${options.minFlashStack}, "Insufficient RAM for minimum stack")\n`)
+        }
     } else {
         // use_sram
         const stack_top = $sprintf('0x%08x', mem_segs.dmem_sram.orig + mem_segs.dmem_sram.len)

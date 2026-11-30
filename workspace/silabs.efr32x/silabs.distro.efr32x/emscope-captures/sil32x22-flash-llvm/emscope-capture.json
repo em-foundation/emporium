@@ -4,7 +4,7 @@
   "board": "silabs.efr32x://EFR32xG22E_EK",
   "setup": "silabs.efr32x://flash-llvm",
   "imageSizes": {
-    "text": 4324,
+    "text": 4336,
     "const": 404,
     "data": 284,
     "bss": 1484

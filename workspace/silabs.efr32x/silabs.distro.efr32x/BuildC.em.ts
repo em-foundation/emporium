@@ -92,15 +92,16 @@ export function em$configure() {
 }
 
 export function em$generate() {
+    const retain8KiB = !$property('em.build.BootFlash', false)
     const linkerOptions = CompilerC.genScript({ cpu: 'cortex-m33', fpu: false, includeDirs: ['../em.core/em.arch.arm/inc'] })
     LinkerC.genScript({
-        dmem_flash: { orig: 0x20000000, len: 0x00008000 },
+        dmem_flash: retain8KiB ? { orig: 0x20006000, len: 0x00002000 } : { orig: 0x20000000, len: 0x00008000 },
         imem_flash: { orig: 0x00000000, len: 0x00080000 },
         dmem_sram: { orig: 0x20000000, len: 0x00004000 },
         imem_sram: { orig: 0x20004000, len: 0x00004000 },
         lmem_sram: { orig: 0x00000000, len: 0x00080000 },
         cmem_sram: { orig: 0, len: 0 },
-    }, [], linkerOptions)
+    }, [], { ...linkerOptions, minFlashStack: retain8KiB ? 2048 : 0 })
     const tools = $property('em.build.ToolsHome', '')
     const ext = (process.platform === 'win32') ? '.exe' : 'Exe'
     const out = $outfile('load.sh', 0o755)
