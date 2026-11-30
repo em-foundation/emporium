@@ -14,7 +14,33 @@ export function isWarm(): bool_t {
     return false
 }
 
+// Match the Simplicity SDK Series 2 Config 2 buck regulator defaults.
+function initDcdc(): void {
+    $R.CMU.CLKEN0_SET.$$ = $R.CMU_CLKEN0_DCDC
+    e$`DCDC->EN_SET = DCDC_EN_EN`
+    let was_locked = (e$`DCDC->LOCKSTATUS` & e$`DCDC_LOCKSTATUS_LOCK`) != 0
+    e$`DCDC->LOCK = DCDC_LOCK_LOCKKEY_UNLOCKKEY`
+    // VREGIN comparator threshold encoding 3 selects 2.3 V.
+    e$`EMU->VREGVDDCMPCTRL = (3UL << _EMU_VREGVDDCMPCTRL_THRESSEL_SHIFT) | EMU_VREGVDDCMPCTRL_VREGINCMPEN`
+    e$`DCDC->CTRL = (DCDC->CTRL & ~(_DCDC_CTRL_IPKTMAXCTRL_MASK | _DCDC_CTRL_DCMONLYEN_MASK)) | DCDC_CTRL_IPKTMAXCTRL_TMAX_1P19us | DCDC_CTRL_DCMONLYEN`
+    e$`DCDC->EM01CTRL0 = DCDC_EM01CTRL0_DRVSPEED_DEFAULT_SETTING | DCDC_EM01CTRL0_IPKVAL_Load60mA`
+    e$`DCDC->EM23CTRL0 = DCDC_EM23CTRL0_DRVSPEED_DEFAULT_SETTING | DCDC_EM23CTRL0_IPKVAL_LOAD5MA`
+    for (let i = 0; i < 1000000; ++i) {
+        if ((e$`DCDC->STATUS` & e$`DCDC_STATUS_VREGIN`) != 0) continue
+        e$`DCDC->IF_CLR = DCDC_IF_REGULATION`
+        e$`DCDC->CTRL_SET = DCDC_CTRL_MODE`
+        for (let j = 0; j < 1000000; ++j) {
+            if ((e$`DCDC->IF` & e$`DCDC_IF_REGULATION`) != 0) break
+        }
+        break
+    }
+    if (was_locked) {
+        e$`DCDC->LOCK = DCDC_LOCK_LOCKKEY_DEFAULT`
+    }
+}
+
 export function startup(): void {
+    initDcdc()
     //
     $R.CMU.CLKEN0_SET.$$ = $R.CMU_CLKEN0_HFXO0
     $R.HFXO0.XTALCFG.$$ = 0x0b200820

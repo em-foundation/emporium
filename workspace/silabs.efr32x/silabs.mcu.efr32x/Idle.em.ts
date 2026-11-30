@@ -27,7 +27,7 @@ export namespace em$meta {
 var cur_level: IdleI.SleepLevel = 0
 
 export function em$startup() {
-    $R.EMU.CTRL_SET.$$ = $R.EMU_CTRL_EM23VSCALE_VSCALE0
+    $R.EMU.CTRL_CLR.$$ = $R._EMU_CTRL_EM23VSCALE_MASK
     $['%%b+']
 }
 
@@ -44,12 +44,12 @@ function doSleep() {
     for (let cb of sleep_enter_tab) cb()
     $['%%b:'](2)
     $['%%b-']
-    // Debug.reset()
+    Debug.reset()
     IntrVec.PRIMASK_set(1)
     e$`SCB->SCR |= SCB_SCR_SLEEPDEEP_Msk`
     e$`asm volatile ("wfi")`
     e$`SCB->SCR &= ~SCB_SCR_SLEEPDEEP_Msk`
-    // Debug.startup()
+    Debug.startup()
     $['%%b']
     for (let cb of sleep_leave_tab) cb()
     IntrVec.PRIMASK_set(0)

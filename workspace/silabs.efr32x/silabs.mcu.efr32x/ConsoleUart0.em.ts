@@ -11,8 +11,8 @@ export const TxPin = $proxy<GpioI.$I>()
 
 export namespace em$meta {
     export function em$construct() {
-        // Idle.em$meta.addSleepEnter($cb(sleepEnter))
-        // Idle.em$meta.addSleepLeave($cb(sleepLeave))
+        Idle.em$meta.addSleepEnter($cb(sleepEnter))
+        Idle.em$meta.addSleepLeave($cb(sleepLeave))
     }
 }
 
@@ -32,9 +32,11 @@ export function put(data: u8) {
 }
 
 function sleepEnter() {
+    while (($R.USART0.STATUS.$$ & $R.USART_STATUS_TXIDLE) == 0) { }
+    $R.GPIO.USARTROUTE[0].ROUTEEN.$$ = 0
     TxPin.reset()
-    $R.CMU.CLKEN0_CLR.$$ = $R.CMU_CLKEN0_USART0
     $R.USART0.EN_CLR.$$ = 1
+    $R.CMU.CLKEN0_CLR.$$ = $R.CMU_CLKEN0_USART0
 }
 
 function sleepLeave() {

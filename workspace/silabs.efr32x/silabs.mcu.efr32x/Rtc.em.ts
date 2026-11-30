@@ -21,8 +21,13 @@ var cur_hlr = <Handler>$null
 
 export function em$startup() {
     $R.CMU.CLKEN0_SET.$$ = $R.CMU_CLKEN0_RTCC
-    $R.CMU.CLKEN0_SET.$$ = $R.CMU_CLKEN0_LFRCO
-    $R.CMU.RTCCCLKCTRL.$$ = $R.CMU_RTCCCLKCTRL_CLKSEL_LFRCO
+    $R.CMU.CLKEN0_SET.$$ = $R.CMU_CLKEN0_LFXO
+    // Match the Explorer Kit's 32.768 kHz crystal tuning.
+    e$`LFXO->CAL = (LFXO->CAL & ~_LFXO_CAL_CAPTUNE_MASK) | (0x19UL << _LFXO_CAL_CAPTUNE_SHIFT)`
+    e$`LFXO->CTRL_CLR = LFXO_CTRL_DISONDEMAND`
+    $R.CMU.RTCCCLKCTRL.$$ = $R.CMU_RTCCCLKCTRL_CLKSEL_LFXO
+    $R.CMU.EM23GRPACLKCTRL.$$ = $R.CMU_EM23GRPACLKCTRL_CLKSEL_LFXO
+    while ((e$`LFXO->STATUS` & e$`LFXO_STATUS_RDY`) == 0) { }
     $R.RTCC.EN.$$ = 0
     $R.RTCC.CFG_SET.$$ = $R.RTCC_CFG_CNTPRESC_DIV8192
     $R.RTCC.EN.$$ = 1
@@ -64,7 +69,7 @@ export function getRawTime(): T.RawTime {
 }
 
 export function toThresh(secs: T.Secs30p2): T.RtcThresh {
-    // LFRCO divided by 8192 gives four counter ticks per second.
+    // LFXO divided by 8192 gives four counter ticks per second.
     return secs
 }
 
