@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "program": "em.mark.coremark/CoreMarkC",
+  "board": "silabs.efr32x://EFR32xG22E_EK",
+  "setup": "silabs.efr32x://flash-gcc",
+  "imageSizes": {
+    "text": 5648,
+    "const": 308,
+    "data": 12,
+    "bss": 1812
+  },
+  "acquisition": {
+    "mode": "-S",
+    "voltage": 3,
+    "duration": 6
+  }
+}
