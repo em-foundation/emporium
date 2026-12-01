@@ -77,13 +77,17 @@ async function init(serial) {
     }
 }
 
-function pins(h, value) {
-    send(h, [0x80, value, 0x4B])
+function pins(h, value, outputs = 0x4B) {
+    send(h, [0x80, value, outputs])
+}
+
+function readPins(h) {
+    send(h, [0x81, 0x87])
+    return receive(h, 1)[0]
 }
 
 function ready(h) {
-    send(h, [0x81, 0x87])
-    return Boolean(receive(h, 1)[0] & 0x10)
+    return Boolean(readPins(h) & 0x10)
 }
 
 async function waitReady(h) {
@@ -101,41 +105,58 @@ function exchange(h, byte) {
     return receive(h, 1)[0]
 }
 
-async function boot(a, b) {
-    pins(a, 0x48)
+async function boot(a, b, startupOnly, outputs) {
+    pins(a, 0x48, outputs)
     send(a, [0x86, 0x2B, 0x01])
+    if (startupOnly) {
+        if (readPins(a) & 0x40) {
+            throw new Error('ENABLE is high. Hold BEN before starting the script.')
+        }
+        console.log('Keep holding BEN for 10 seconds')
+        await sleep(10000)
+    }
     send(b, [0x80, 0x00, 0x01])
     send(b, [0x86, 0xE7, 0x03])
     await sleep(100)
-    console.log('Starting 30 kHz clock')
-    send(b, [0x8F, 0xC1, 0x01])
+    console.log('Starting 30 kHz clock for 2 seconds')
+    send(b, [0x8F, 0x4B, 0x1D])
+    const clockStarted = performance.now()
     await sleep(50)
+    if (startupOnly) {
+        console.log('Release BEN now')
+        const deadline = clockStarted + 1500
+        while (!(readPins(a) & 0x40)) {
+            if (performance.now() >= deadline) {
+                throw new Error('ENABLE did not rise in time. Check the ENABLE sense wire and BEN.')
+            }
+            await sleep(5)
+        }
+        console.log('ENABLE high detected')
+        await sleep(150)
+        return clockStarted + 2100
+    }
     console.log('ENABLE low')
     pins(a, 0x08)
-    await sleep(10)
+    await sleep(100)
     console.log('ENABLE high')
     pins(a, 0x48)
-    await sleep(100)
+    await sleep(2100)
     send(b, [0x80, 0x00, 0x00])
     console.log('GPIO5 released')
     await sleep(50)
 }
 
-async function readEvent(h) {
-    console.log('RDY before CSN:', ready(h))
-    pins(h, 0x40)
+async function readEvent(h, outputs) {
+    pins(h, 0x40, outputs)
     try {
         await sleep(1)
         await waitReady(h)
         const sts1 = exchange(h, 0x81)
         await waitReady(h)
         const sts2 = exchange(h, 0x00)
-        console.log('SPI header:', hex([sts1, sts2]))
+        console.log('Read header:', hex([sts1, sts2]))
         if (sts1 !== 0xC0) {
-            throw new Error('Unexpected SPI status')
-        }
-        if (sts2 > 16) {
-            throw new Error('Unexpected FIFO count')
+            throw new Error('Unexpected SPI read status')
         }
         const data = []
         for (let i = 0; i < sts2; i++) {
@@ -143,9 +164,68 @@ async function readEvent(h) {
             data.push(exchange(h, 0x00))
         }
         console.log('Received:', hex(data))
+        return Buffer.from(data)
+    } finally {
+        pins(h, 0x48, outputs)
+    }
+}
+
+async function writeCommand(h, data) {
+    pins(h, 0x40)
+    try {
+        await sleep(1)
+        await waitReady(h)
+        const sts1 = exchange(h, 0x42)
+        await waitReady(h)
+        const sts2 = exchange(h, 0x00)
+        console.log('Write header:', hex([sts1, sts2]))
+        if (sts1 !== 0xC0) {
+            throw new Error('Unexpected SPI write status')
+        }
+        if (sts2 < data.length) {
+            throw new Error('Insufficient RX FIFO space')
+        }
+        for (const byte of data) {
+            await waitReady(h)
+            exchange(h, byte)
+        }
+        console.log('Sent:', hex(data))
     } finally {
         pins(h, 0x48)
     }
+}
+
+async function readPacket(h) {
+    let event = Buffer.alloc(0)
+    const deadline = Date.now() + 5000
+    while (event.length < 3 || event.length < event[2] + 3) {
+        if (Date.now() >= deadline) {
+            throw new Error('HCI event timeout')
+        }
+        await waitReady(h)
+        event = Buffer.concat([event, await readEvent(h)])
+        if (event.length > 0 && event[0] !== 0x04) {
+            throw new Error('Unexpected HCI packet type')
+        }
+        await sleep(10)
+    }
+    console.log('Complete event:', hex(event))
+    return event
+}
+
+async function readProductInfo(h) {
+    console.log('Reading product information')
+    await writeCommand(h, [0x01, 0x01, 0xFC, 0x00])
+    const event = await readPacket(h)
+    if (event.length < 7 || event[1] !== 0x0E ||
+        event[4] !== 0x01 || event[5] !== 0xFC) {
+        throw new Error('Unexpected HCI response')
+    }
+    console.log('HCI status:', hex([event[6]]))
+    if (event[6] !== 0) {
+        throw new Error('HCI command failed')
+    }
+    console.log('Product info:', hex(event.subarray(7)))
 }
 
 function cleanup(h) {
@@ -155,16 +235,35 @@ function cleanup(h) {
 }
 
 async function main() {
+    const startupOnly = process.argv.includes('--startup-only')
+    // In the BEN test AD6 senses ENABLE and the SPI outputs stay enabled.
+    const outputs = startupOnly ? 0x0B : 0x4B
     let a
     let b
+    let releaseClockAt
     try {
         a = await init('FT73QA9JA')
         b = await init('FT73QA9JB')
-        await boot(a, b)
-        await readEvent(a)
+        releaseClockAt = await boot(a, b, startupOnly, outputs)
+        if (!startupOnly) {
+            console.log('RDY before CSN:', ready(a))
+        }
+        const event = await readEvent(a, outputs)
+        if (!event.equals(Buffer.from([0x04, 0xFF, 0x01, 0x03]))) {
+            throw new Error('Configuration Mode entry not confirmed')
+        }
+        console.log('Configuration Mode confirmed')
+        if (!startupOnly) {
+            await readProductInfo(a)
+        }
     } finally {
         try {
-            if (a) {
+            if (releaseClockAt !== undefined) {
+                await sleep(Math.max(0, releaseClockAt - performance.now()))
+                send(b, [0x80, 0x00, 0x00])
+                console.log('GPIO5 released')
+            }
+            if (a && !startupOnly) {
                 pins(a, 0x08)
                 await sleep(100)
             }
