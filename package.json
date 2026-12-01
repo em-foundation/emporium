@@ -13,6 +13,7 @@
         "gcc-riscv": "https://github.com/em-foundation/npm-packages/releases/download/resources/gcc-riscv-14.3.0.tgz",
         "intel-hex": "^0.2.0",
         "js-yaml": "^5.2.1",
+        "koffi": "^3.4.0",
         "llvm": "https://github.com/em-foundation/npm-packages/releases/download/resources/llvm-22.1.8.tgz",
         "node-screenshots": "^0.2.8",
         "segger-jlink": "https://github.com/em-foundation/npm-packages/releases/download/resources/segger-jlink-8.40.0-c.tgz",
