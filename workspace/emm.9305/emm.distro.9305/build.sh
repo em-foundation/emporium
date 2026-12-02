@@ -2,8 +2,10 @@
 
 set -e
 
-TOOLS=c:/Users/bob/work/emscript/emscript-content/tools
+TOOLS=c:/Users/bob/work/emporium/tools
 ARC=$TOOLS/metaware-arc/bin
+
+OBJDUMP=$TOOLS/llvm/bin/llvm-objdump.exe
 
 OUT=.out
 
@@ -71,4 +73,4 @@ cp $OUT/main.out.hex $OUT/main.out.ihex
 $ARC/elfdumpac -T -o $OUT/main.out.dis $OUT/main.out
 $ARC/nmac -x -p -v $OUT/main.out > $OUT/main.out.syma
 $ARC/nmac -x -p -n $OUT/main.out > $OUT/main.out.symn
-objdump -h $OUT/main.out
+$OBJDUMP -h $OUT/main.out
