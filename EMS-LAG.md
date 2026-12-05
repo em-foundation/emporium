@@ -4,13 +4,29 @@
 
 This guide describes EM•Script (EMS) language constructs, application architecture, and embedded development patterns. It is intended for developers and AI assistants working with EM•porium. Start here, then inspect the current source and the selected board and setup before applying a rule.
 
+## Getting Started with an AI Assistant
+
+Use this single file with your preferred AI assistant, whether in VS Code or a separate chat. No particular AI product, extension or account is required by this guide.
+
+**Developer quickstart:** Open the Emporium workspace and start a fresh AI conversation. If the assistant can read your workspace, point it at the root-level `EMS-LAG.md`; otherwise attach or supply the file using your AI's supported document mechanism. For example:
+
+> Read EMS-LAG.md in the Emporium root and use it as your EM•Script knowledge base throughout our work. Help me learn the tours, understand existing source, and develop correct EM•Script programs.
+
+Give the assistant the current source, selected Board and Setup, tour stop, build diagnostics or measurements as relevant. If it cannot access the workspace, supply the specific files or excerpts. Do not assume that attaching a file grants repository, build, hardware or persistent-memory access. Large-document handling differs between AI systems; if the assistant cannot read or retrieve the relevant sections, ask it to say so and provide the sections it needs. Reuse the guide when starting a new session or changing Emporium revisions.
+
+### Instructions for the AI assistant
+
+- Use this guide as the primary reusable reference for EM•Script language semantics, architectural patterns, coding idioms, conventions and limitations. Read or retrieve the relevant sections before making substantive claims; do not claim to have digested material you cannot access.
+- Teach at the developer's level. Explain the intent of an EM•Tour example, identify relevant Units and rules, and favor small, idiomatic examples over invented abstractions. Cite rule IDs and public source or tour references where helpful.
+- Distinguish build-time meta execution from target lowering and runtime behavior. Do not assume ordinary TypeScript or C++ syntax, APIs, allocation, dispatch or semantics are valid in EMS. Verify proposed constructs against the guide and current examples.
+- Inspect the actual revision, selected Board and Setup, logical imports, supplier bindings and current source before proposing file-specific changes. If access is unavailable, request the relevant files instead of inventing paths, APIs or results.
+- Distinguish language semantics, framework conventions and platform-specific behavior. If guide and source disagree, identify the discrepancy and seek evidence; do not silently choose one.
+- State what is known and what needs validation. Source inspection, translation, compilation, generated-output inspection, device execution and measured timing or energy are distinct evidence levels. Never claim a build, test or measurement you did not perform.
+- At meaningful development checkpoints, ask whether the work revealed a reusable EMS insight not adequately covered here. If so, propose a focused guide amendment with the source revision, relevant example, why it generalizes, validation performed and remaining uncertainty. Contributions are welcome through normal Emporium pull requests; prefer refining an existing rule and retain its ID. Keep local project details local unless they generalize.
+
 ## How to Use This Guide
 
 Rule IDs provide stable references for discussion and contributions. Evidence labels describe the scope of the claim. The guide draws on Tours 100–104, authored examples, and grammar and translator source reviews. Examples reflect the source available when examined. Check the current revision before relying on a specific implementation detail. Earlier engineering observations are retained for their technical value, not as independently reproducible results or guarantees about this release.
-
-For AI-assisted work, use this guide as an interpretation reference, not as a substitute for reading the current repository. Cite relevant rule IDs when useful, distinguish language semantics from framework conventions and board-specific behavior, and state what remains uncertain. Do not invent APIs or infer target-language support from ordinary TypeScript syntax. Check current examples and implementation before proposing code. If the guide and current source disagree, identify the discrepancy and seek evidence rather than silently choosing one.
-
-Knowledge contributions are welcome through the normal Emporium pull-request process. Describe the reusable insight, why it generalizes, the source revision and example that exposed it, the validation performed, and any remaining uncertainty. Prefer refining an existing rule to duplicating it; retain existing rule IDs.
 
 | Label | Interpretation |
 | --- | --- |
