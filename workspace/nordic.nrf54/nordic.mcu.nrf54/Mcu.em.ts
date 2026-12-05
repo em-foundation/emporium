@@ -25,7 +25,7 @@ export function startup(): void {
 
     // e$`NRF_OSCILLATORS_S->PLL.FREQ = 3` // 64 MHz
     // $reg32[0x5005340C] = 1  // errata 37
-    // unprotect()
+    unprotect() // FIX: open firmware-controlled debug access for non-erasing SWD attach
     e$`SCB->NSACR |= (3UL << 10ul)`  // FPU
     for (const i of $range($R.FICR_TRIMCNF_MaxCount)) {
         const addr = $R.FICR.TRIMCNF[i].ADDR.$$
@@ -58,7 +58,7 @@ export function startup(): void {
         $R.MEMCONF.POWER[0].RET.$$ = 0x82
         $R.MEMCONF.POWER[0].RET2.$$ = 0x0
     }
-    $R.MEMCONF.POWER[1].CONTROL.$$ = 0x0
+    $R.MEMCONF.POWER[1].CONTROL.$$ = 0x2 // TEMP: retain ICACHE tag/data RAM across System ON sleep
     $R.MEMCONF.POWER[1].RET.$$ = 0x0
     $R.MEMCONF.POWER[1].RET2.$$ = 0
 
