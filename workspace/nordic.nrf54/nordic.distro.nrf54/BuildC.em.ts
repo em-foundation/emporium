@@ -28,6 +28,14 @@ export function em$configure() {
 }
 
 export function em$generate() {
+    const board = $property('em.lang.BoardKind', 'NRF54L15_DK')
+    const lm20 = /LM20/i.test(board)
+    let regs = $outfile('nordic.distro.nrf54/REGS.hpp')
+    regs.addFile(lm20
+        ? '../nordic.nrf54/nordic.distro.nrf54/REGS-LM20.hpp.txt'
+        : '../nordic.nrf54/nordic.distro.nrf54/REGS-L15.hpp.txt')
+    regs.close()
+
     const linkerOptions = CompilerC.genScript({ cpu: 'cortex-m33', fpu: $property('em.build.FPU', '') === 'true' })
     LinkerC.genScript({
         dmem_flash: { orig: 0x2003c000, len: 0x00004000 },
