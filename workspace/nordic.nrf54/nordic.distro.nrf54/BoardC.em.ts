@@ -41,6 +41,7 @@ export const SysLed = $clone(LedT)
 export const SysLedPin = $clone(GpioT)
 
 export const BRD_DEFAULTS = {
+    mcu: 'NRF54L15',
     /** setting applies to {app,com,sys}Led pins */ activeLowLeds: false,
     pins: {
         appBut: <i16>-1,
