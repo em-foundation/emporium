@@ -31,7 +31,7 @@ export function em$generate() {
     const linkerOptions = CompilerC.genScript({ cpu: 'cortex-m33', fpu: $property('em.build.FPU', '') === 'true' })
     LinkerC.genScript({
         dmem_flash: { orig: 0x2003c000, len: 0x00004000 },
-        imem_flash: { orig: 0x00000000, len: 0x00008000 },
+        imem_flash: { orig: 0x00000000, len: 0x00010000 },
         dmem_sram: { orig: 0x2003c000, len: 0x00004000 },
         imem_sram: { orig: 0x20008000, len: 0x00008000 },
         lmem_sram: { orig: 0x00000000, len: 0x00008000 },
