@@ -4,6 +4,9 @@ export const $U = $declare('COMPOSITE')
 import * as ArmStartupC from '@em.arch.arm/StartupC.em'
 import * as BoardC from '@nordic.distro.nrf54/BoardC.em'
 import * as CompilerC from '@em.target.compiler/CompilerC.em'
+import * as FlprArtifacts from '@nordic.distro.nrf54.riscv/FlprArtifacts.em'
+import * as FlprIntrVec from '@nordic.distro.nrf54.riscv/IntrVec.em'
+import * as FlprIsrDebug from '@em.arch.riscv/IsrDebug.em'
 import * as IsrDebug from '@em.arch.arm/IsrDebug.em'
 import * as IsrEmpty from '@em.arch.arm/IsrEmpty.em'
 import * as IntrC from '@nordic.distro.nrf54/IntrC.em'
@@ -14,6 +17,18 @@ import * as StartupC from '@nordic.distro.nrf54/StartupC.em'
 import * as TargC from '@em.lang/TargC.em'
 
 export function em$configure() {
+    if ($property('em.build.Cpu', 'CortexM33') === 'FLPR') {
+        $using(BoardC)
+        $using(CompilerC)
+        $using(IntrC)
+        $using(FlprIntrVec)
+        $using(REGS)
+        $using(TargC)
+        FlprIntrVec.IsrDefault.$$dlg = FlprIsrDebug
+        for (let name of IntrC.NAMES) FlprIntrVec.em$meta.addIntr(name)
+        return
+    }
+
     $using(ArmStartupC)
     $using(BoardC)
     $using(CompilerC)
@@ -50,7 +65,12 @@ export function em$generate() {
         }
     }
     if (cpu === 'FLPR') {
-        throw new Error('FLPR hardware is supported on NRF54L15, but FLPR build support has not yet been integrated.')
+        if (mcu !== 'NRF54L15') throw new Error('FLPR requires an NRF54L15 board.')
+        FlprArtifacts.generate()
+        const out = $outfile('nordic.distro.nrf54/startup.cpp')
+        out.addText('#include "../nordic.distro.nrf54.riscv/startup.cpp"\n')
+        out.close()
+        return
     }
 
     const lm20 = mcu === 'NRF54LM20B'
