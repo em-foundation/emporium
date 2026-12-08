@@ -73,8 +73,8 @@ export function em$generate() {
         LinkerC.genScript({
             dmem_flash: { orig: 0x20000000, len: 0x0007FC00 },
             imem_flash: { orig: 0x00000000, len: 0x001FD000 },
-            dmem_sram: { orig: 0x20000000, len: 0x0007FC00 },
-            imem_sram: { orig: 0x00000000, len: 0x00000000 },
+            dmem_sram: { orig: 0x20040000, len: 0x0003FC00 },
+            imem_sram: { orig: 0x20000060, len: 0x0003FFA0 },
             lmem_sram: { orig: 0x00000000, len: 0x001FD000 },
             cmem_sram: LinkerC.MEM_NULL,
         }, [], linkerOptions)
