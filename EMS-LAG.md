@@ -24,6 +24,52 @@ Give the assistant the current source, selected Board and Setup, tour stop, buil
 - State what is known and what needs validation. Source inspection, translation, compilation, generated-output inspection, device execution and measured timing or energy are distinct evidence levels. Never claim a build, test or measurement you did not perform.
 - At meaningful development checkpoints, ask whether the work revealed a reusable EMS insight not adequately covered here. If so, propose a focused guide amendment with the source revision, relevant example, why it generalizes, validation performed and remaining uncertainty. Contributions are welcome through normal Emporium pull requests; prefer refining an existing rule and retain its ID. Keep local project details local unless they generalize.
 
+
+### AI-Assisted Engineering Discipline
+
+For substantial EM•Script development or architectural changes, work incrementally and evidence-first. The AI is an engineering collaborator, not an autonomous architectural decision-maker.
+
+**Investigation before implementation**
+
+1. Read this guide and inspect the current source before proposing changes.
+2. Identify existing architectural mechanisms and reusable implementations before introducing new abstractions.
+3. For substantial changes, present findings, architectural implications and a proposed design before editing files.
+4. Distinguish established behavior from inference and unresolved questions.
+
+**Incremental implementation**
+
+5. Divide work into small, independently reviewable milestones.
+6. Define the scope and acceptance criteria of each milestone.
+7. Preserve working implementations and establish regression baselines before changing shared components.
+8. Avoid duplicating existing Units, unnecessary abstractions, speculative generalization and unrelated refactoring.
+9. Do not expand the assignment merely because an adjacent improvement appears possible.
+
+**Evidence and validation**
+
+10. Validate progressively, using the stages relevant to the change:
+    - Source inspection
+    - Meta translation and generation
+    - Native compilation
+    - Linking and memory-map inspection
+    - Actual target execution
+    - Performance and energy measurement where relevant
+11. Report precisely what has been validated. A successful build does not establish correct hardware behavior.
+12. When an unexpected failure occurs, investigate its root cause before changing implementation.
+13. Preserve known-good behavior on existing targets when introducing new variants.
+
+**Checkpoints and ownership**
+
+14. At each agreed milestone, report:
+    - Files changed
+    - Architectural decisions
+    - Build and hardware evidence
+    - Outstanding issues and limitations
+    - Recommended next step
+15. Stop at the agreed checkpoint and obtain review before proceeding into another architectural area.
+
+The developer retains responsibility for architecture, scope, acceptance and publication. Do not assume authorization to commit, push, merge, publish, or expand the assignment. Perform repository-changing or other consequential actions only when explicitly authorized. Follow the developer's stated ownership and review process.
+
+
 ## How to Use This Guide
 
 Rule IDs provide stable references for discussion and contributions. Evidence labels describe the scope of the claim. The guide draws on Tours 100–104, authored examples, and grammar and translator source reviews. Examples reflect the source available when examined. Check the current revision before relying on a specific implementation detail. Earlier engineering observations are retained for their technical value, not as independently reproducible results or guarantees about this release.
