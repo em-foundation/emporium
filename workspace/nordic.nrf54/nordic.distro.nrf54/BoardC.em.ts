@@ -41,6 +41,7 @@ export const SysLed = $clone(LedT)
 export const SysLedPin = $clone(GpioT)
 
 export const BRD_DEFAULTS = {
+    mcu: 'NRF54L15',
     /** setting applies to {app,com,sys}Led pins */ activeLowLeds: false,
     pins: {
         appBut: <i16>-1,
@@ -57,6 +58,7 @@ export const BRD_DEFAULTS = {
 export function em$configure(): void {
     if ($isbare()) return
     const brd = $board(BRD_DEFAULTS)
+    $property['em.build.Mcu'] = brd.mcu
     $using(BoardController)
     $using(Console)
     AlarmMgr.Rtc.$$dlg = Rtc
