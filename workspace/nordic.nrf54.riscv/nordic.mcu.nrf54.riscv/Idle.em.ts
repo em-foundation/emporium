@@ -9,6 +9,8 @@ import * as IdleI from '@em.hal/IdleI.em'
 
 export type SleepCB = cb_t<[]>
 
+const pause_only = $config<bool_t>()
+
 const sleep_enter_tab = $table<SleepCB>()
 const sleep_leave_tab = $table<SleepCB>()
 
@@ -24,6 +26,10 @@ const RETURNTOSLEEP = 0x00010000
 const STACKONSLEEP = 0x00020000
 
 export namespace em$meta {
+    export function em$construct() {
+        pause_only.$$val = $property('em.build.Mcu', '') === 'NRF54LM20B'
+    }
+
     export function addSleepEnter(cb: SleepCB) {
         sleep_enter_tab.$$add(cb)
     }
@@ -65,7 +71,7 @@ function doSleep() {
 }
 
 export function exec() {
-    if (cur_level > 0) {
+    if (pause_only || cur_level > 0) {
         doPause()
     } else {
         doSleep()

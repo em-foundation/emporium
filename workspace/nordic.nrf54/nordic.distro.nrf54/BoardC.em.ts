@@ -64,7 +64,7 @@ export function em$configure(): void {
     if ($isbare()) return
     const brd = $board(BRD_DEFAULTS)
     $property['em.build.Mcu'] = brd.mcu
-    const useFlpr = brd.mcu === 'NRF54L15' && $property('em.build.Cpu', 'CortexM33') === 'FLPR'
+    const useFlpr = $property('em.build.Cpu', 'CortexM33') === 'FLPR'
     $using(BoardController)
     $using(Console)
     AlarmMgr.Rtc.$$dlg = Rtc

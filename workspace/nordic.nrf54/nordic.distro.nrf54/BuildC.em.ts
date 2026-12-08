@@ -60,13 +60,10 @@ export function em$generate() {
         if (mcu !== 'NRF54L15' && mcu !== 'NRF54LM20B') {
             throw new Error(`Unknown em.build.Mcu "${mcu}".`)
         }
-        if (cpu === 'FLPR' && mcu !== 'NRF54L15') {
-            throw new Error(`FLPR is not supported by MCU "${mcu}".`)
-        }
     }
     if (cpu === 'FLPR') {
-        if (mcu !== 'NRF54L15') throw new Error('FLPR requires an NRF54L15 board.')
-        FlprArtifacts.generate()
+        if (!mcu) throw new Error('FLPR requires an nRF54 family board.')
+        FlprArtifacts.generate(mcu === 'NRF54LM20B')
         const out = $outfile('nordic.distro.nrf54/startup.cpp')
         out.addText('#include "../nordic.distro.nrf54.riscv/startup.cpp"\n')
         out.close()
@@ -91,8 +88,8 @@ export function em$generate() {
             ]
         })
         LinkerC.genScript({
-            dmem_flash: { orig: 0x20000000, len: 0x0007FC00 },
-            imem_flash: { orig: 0x00000000, len: 0x001FD000 },
+            dmem_flash: { orig: 0x20000000, len: $property('em.build.Lm20FlprLauncher', false) ? 0x00066C00 : 0x0007FC00 },
+            imem_flash: { orig: 0x00000000, len: $property('em.build.Lm20FlprLauncher', false) ? 0x001E5000 : 0x001FD000 },
             dmem_sram: { orig: 0x20040000, len: 0x0003FC00 },
             imem_sram: { orig: 0x20000060, len: 0x0003FFA0 },
             lmem_sram: { orig: 0x00000000, len: 0x001FD000 },
