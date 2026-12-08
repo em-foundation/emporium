@@ -67,6 +67,17 @@ For substantial EM•Script development or architectural changes, work increment
     - Recommended next step
 15. Stop at the agreed checkpoint and obtain review before proceeding into another architectural area.
 
+**Additional lessons from a human-guided multi-board consolidation (December 2026)**
+
+- Before consolidating targets or packages, map the existing architecture and identify which Units, services, register facades and board integrations are genuinely shared. Reuse and extend established mechanisms; do not create parallel buckets or facades simply because a new target is being added.
+- Establish the actual silicon and toolchain differences before designing a common abstraction. Do not generalize from family names or assumed similarity. Keep target-specific behavior explicit where evidence requires it.
+- Do not assume a runtime conditional makes an unsupported native register or peripheral reference safe for another target. Verify how the selected build resolves and emits references, and inspect generated output or linker results when necessary.
+- Keep source-workspace paths, meta-generation inputs/outputs and generated build artifacts distinct. Confirm the relevant working directory and artifact location rather than inferring them from one another.
+- For multi-target changes, define a regression matrix and preserve a known-good baseline on each existing target before changing shared components. Validate each claimed target independently through the relevant build and hardware stages.
+- Broad consolidation goals should be decomposed into bounded milestones. Review the proposed architecture before implementation, then stop at agreed checkpoints for developer acceptance.
+
+These are reusable process lessons, not claims that any particular target architecture, register map or hardware configuration is universally shared. The originating nRF54L15/nRF54LM20 exercise was human-guided; its successful builds and hardware runs do not establish autonomous AI capability.
+
 The developer retains responsibility for architecture, scope, acceptance and publication. Do not assume authorization to commit, push, merge, publish, or expand the assignment. Perform repository-changing or other consequential actions only when explicitly authorized. Follow the developer's stated ownership and review process.
 
 
