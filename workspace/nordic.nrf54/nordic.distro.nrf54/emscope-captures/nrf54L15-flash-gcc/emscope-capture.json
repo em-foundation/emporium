@@ -10,8 +10,8 @@
     "bss": 1836
   },
   "acquisition": {
-    "mode": "-S",
     "voltage": 3,
-    "duration": 6
+    "duration": 6,
+    "mode": "-S"
   }
 }
