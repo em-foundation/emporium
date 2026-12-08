@@ -33,7 +33,12 @@ SREC="$TOOLS_HOME/srecord/bin/srec_cat${suffix}"
     out.close()
     //
     out = $outfile('nordic.distro.nrf54.riscv/REGS.hpp')
-    out.addFile('../nordic.nrf54/nordic.distro.nrf54/REGS.hpp.txt')
+    out.addFile('../nordic.nrf54.riscv/nordic.distro.nrf54.riscv/REGS.hpp.txt')
+    out.close()
+    //
+    // Shared L15 drivers import the family register wrapper.
+    out = $outfile('nordic.distro.nrf54/REGS.hpp')
+    out.addText('#include "../nordic.distro.nrf54.riscv/REGS.hpp"' + "\n")
     out.close()
     //
     out = $outfile('linkcmd.ld')
