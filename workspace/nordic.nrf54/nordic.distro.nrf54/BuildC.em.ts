@@ -28,30 +28,58 @@ export function em$configure() {
 }
 
 export function em$generate() {
-    const board = $property('em.lang.BoardKind', 'NRF54L15_DK')
-    const lm20 = /LM20/i.test(board)
+    const lm20 = $property('em.build.Mcu', 'NRF54L15') === 'NRF54LM20B'
     let regs = $outfile('nordic.distro.nrf54/REGS.hpp')
     regs.addFile(lm20
         ? '../nordic.nrf54/nordic.distro.nrf54/REGS-LM20.hpp.txt'
         : '../nordic.nrf54/nordic.distro.nrf54/REGS-L15.hpp.txt')
     regs.close()
 
-    const linkerOptions = CompilerC.genScript({ cpu: 'cortex-m33', fpu: $property('em.build.FPU', '') === 'true' })
-    LinkerC.genScript({
-        dmem_flash: { orig: 0x2003c000, len: 0x00004000 },
-        imem_flash: { orig: 0x00000000, len: 0x00008000 },
-        dmem_sram: { orig: 0x2003c000, len: 0x00004000 },
-        imem_sram: { orig: 0x20008000, len: 0x00008000 },
-        lmem_sram: { orig: 0x00000000, len: 0x00008000 },
-        cmem_sram: LinkerC.MEM_NULL,
-    }, [], linkerOptions)
+    let linkerOptions
+    if (lm20) {
+        linkerOptions = CompilerC.genScript({
+            cpu: 'cortex-m33',
+            fpu: $property('em.build.FPU', '') === 'true',
+            includeDirs: [
+                '../em.core/em.arch.arm/inc',
+                '../nordic.nrf54/nordic.distro.nrf54/inc'
+            ]
+        })
+        LinkerC.genScript({
+            dmem_flash: { orig: 0x20000000, len: 0x0007FC00 },
+            imem_flash: { orig: 0x00000000, len: 0x001FD000 },
+            dmem_sram: { orig: 0x20000000, len: 0x0007FC00 },
+            imem_sram: { orig: 0x00000000, len: 0x00000000 },
+            lmem_sram: { orig: 0x00000000, len: 0x001FD000 },
+            cmem_sram: LinkerC.MEM_NULL,
+        }, [], linkerOptions)
+    } else {
+        linkerOptions = CompilerC.genScript({ cpu: 'cortex-m33', fpu: $property('em.build.FPU', '') === 'true' })
+        LinkerC.genScript({
+            dmem_flash: { orig: 0x2003c000, len: 0x00004000 },
+            imem_flash: { orig: 0x00000000, len: 0x00008000 },
+            dmem_sram: { orig: 0x2003c000, len: 0x00004000 },
+            imem_sram: { orig: 0x20008000, len: 0x00008000 },
+            lmem_sram: { orig: 0x00000000, len: 0x00008000 },
+            cmem_sram: LinkerC.MEM_NULL,
+        }, [], linkerOptions)
+    }
     const tools = $property('em.build.ToolsHome', '')
     const ext = (process.platform === 'win32') ? '.exe' : 'Exe'
     let out = $outfile('load.sh', 0o755)
-    const exec = `${tools}/segger-jlink/JLink${ext}`
-    out.addText(`${exec} -CommandFile ../nordic.nrf54/nordic.distro.nrf54/jlink-cmds`)
+    const exec = $property(
+        'em.build.JLinkPath',
+        `${tools}/segger-jlink/JLink${ext}`
+    )
+    if (lm20) {
+        out.addText(`"${exec}" -CommandFile ../nordic.nrf54/nordic.distro.nrf54/jlink-cmds-lm20`)
+    } else {
+        out.addText(`${exec} -CommandFile ../nordic.nrf54/nordic.distro.nrf54/jlink-cmds`)
+    }
     out.close()
-    out = $outfile('debug.sh', 0o755)
-    out.addText(`${exec} -CommandFile ../nordic.nrf54/nordic.distro.nrf54/jlink-debug-cmds`)
-    out.close()
+    if (!lm20) {
+        out = $outfile('debug.sh', 0o755)
+        out.addText(`${exec} -CommandFile ../nordic.nrf54/nordic.distro.nrf54/jlink-debug-cmds`)
+        out.close()
+    }
 }

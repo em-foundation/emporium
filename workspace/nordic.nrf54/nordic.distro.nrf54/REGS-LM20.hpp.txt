@@ -1,6 +1,8 @@
 #ifndef __REGS_M
 #define __REGS_M
 
+#define NRF54LM20B
+
 #ifndef NRF_APPLICATION
 #define NRF_APPLICATION
 #endif

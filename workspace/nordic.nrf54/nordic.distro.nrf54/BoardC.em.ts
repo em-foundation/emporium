@@ -58,6 +58,7 @@ export const BRD_DEFAULTS = {
 export function em$configure(): void {
     if ($isbare()) return
     const brd = $board(BRD_DEFAULTS)
+    $property['em.build.Mcu'] = brd.mcu
     $using(BoardController)
     $using(Console)
     AlarmMgr.Rtc.$$dlg = Rtc
