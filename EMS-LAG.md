@@ -57,6 +57,20 @@ For substantial EM•Script development or architectural changes, work increment
 12. When an unexpected failure occurs, investigate its root cause before changing implementation.
 13. Preserve known-good behavior on existing targets when introducing new variants.
 
+**Emporium CLI and toolchain discipline**
+
+When working in an Emporium checkout, invoke the EM•Script CLI through the repository's pinned npm environment. Run this command from the Emporium workspace directory:
+
+```sh
+npx emscript
+```
+
+Do not invoke `emscript-dev`, search for or use a globally installed EM•Script CLI, invoke a CLI from another Emporium or EM•Script checkout, bypass npm by calling `node_modules/.bin/emscript` directly, or substitute another available CLI version. The repository's package configuration determines the intended version; another installation can produce results inconsistent with the developer's environment.
+
+If `npx emscript` fails because the pinned package is unavailable or dependencies are not provisioned, report the problem and stop that validation attempt. Do not silently substitute another installation.
+
+**Validation principle:** exercise the same pinned tools and invocation path as an ordinary Emporium developer.
+
 **Checkpoints and ownership**
 
 14. At each agreed milestone, report:
