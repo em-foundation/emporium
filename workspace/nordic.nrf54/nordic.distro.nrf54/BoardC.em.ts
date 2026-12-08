@@ -15,6 +15,11 @@ import * as GlobalInterrupts from '@em.arch.arm/GlobalInterrupts.em'
 import * as GpioT from '@nordic.mcu.nrf54/GpioT.em'
 import * as Idle from '@nordic.mcu.nrf54/Idle.em'
 import * as IntrVec from '@em.arch.arm/IntrVec.em'
+import * as FlprGlobalInterrupts from '@em.arch.riscv/GlobalInterrupts.em'
+import * as FlprIdle from '@nordic.mcu.nrf54.riscv/Idle.em'
+import * as FlprIntrVec from '@nordic.distro.nrf54.riscv/IntrVec.em'
+import * as FlprMcu from '@nordic.mcu.nrf54.riscv/Mcu.em'
+import * as FlprUsCounter from '@em.arch.riscv/UsCounterMcycle.em'
 import * as LedT from '@em.utils/LedT.em'
 import * as Mcu from '@nordic.mcu.nrf54/Mcu.em'
 import * as OneShot from '@nordic.mcu.nrf54/OneShotTimer20.em'
@@ -59,6 +64,7 @@ export function em$configure(): void {
     if ($isbare()) return
     const brd = $board(BRD_DEFAULTS)
     $property['em.build.Mcu'] = brd.mcu
+    const useFlpr = brd.mcu === 'NRF54L15' && $property('em.build.Cpu', 'CortexM33') === 'FLPR'
     $using(BoardController)
     $using(Console)
     AlarmMgr.Rtc.$$dlg = Rtc
@@ -74,12 +80,12 @@ export function em$configure(): void {
     BusyWait.scalar.$$val = 26
     Common.BusyWait.$$dlg = BusyWait
     Common.ConsoleUart.$$dlg = ConsoleUart
-    Common.GlobalInterrupts.$$dlg = GlobalInterrupts
-    Common.Idle.$$dlg = Idle
-    Common.Irq.$$dlg = IntrVec
-    Common.Mcu.$$dlg = Mcu
+    Common.GlobalInterrupts.$$dlg = useFlpr ? FlprGlobalInterrupts : GlobalInterrupts
+    Common.Idle.$$dlg = useFlpr ? FlprIdle : Idle
+    Common.Irq.$$dlg = useFlpr ? FlprIntrVec : IntrVec
+    Common.Mcu.$$dlg = useFlpr ? FlprMcu : Mcu
     Common.Uptimer.$$dlg = Uptimer
-    Common.UsCounter.$$dlg = UsCounter
+    Common.UsCounter.$$dlg = useFlpr ? FlprUsCounter : UsCounter
     ConsoleUart.TxPin.$$dlg = AppOutPin
     DbgA.pin_num.$$val = brd.pins.sysDbgA
     DbgB.pin_num.$$val = brd.pins.sysDbgB
@@ -95,5 +101,9 @@ export function em$configure(): void {
     SysLed.active_low.$$val = brd.activeLowLeds
     SysLedPin.pin_num.$$val = brd.pins.sysLed
     Uptimer.Rtc.$$dlg = Rtc
-    UsCounter.MHZ_P.$$val = 128
+    if (useFlpr) {
+        FlprUsCounter.MHZ_P.$$val = 128
+    } else {
+        UsCounter.MHZ_P.$$val = 128
+    }
 }
