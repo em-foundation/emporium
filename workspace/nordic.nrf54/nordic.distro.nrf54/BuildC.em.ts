@@ -28,7 +28,32 @@ export function em$configure() {
 }
 
 export function em$generate() {
-    const lm20 = $property('em.build.Mcu', 'NRF54L15') === 'NRF54LM20B'
+    const cpu = $property('em.build.Cpu', 'CortexM33')
+    const compiler = $property('em.build.Compiler', 'llvm')
+    const mcu = $property('em.build.Mcu', '')
+
+    if (cpu !== 'CortexM33' && cpu !== 'FLPR') {
+        throw new Error(`Unknown em.build.Cpu "${cpu}". Use CortexM33 or FLPR.`)
+    }
+    if (compiler !== 'llvm' && compiler !== 'gcc') {
+        throw new Error(`Unknown em.build.Compiler "${compiler}". Use llvm or gcc.`)
+    }
+    if (cpu === 'FLPR' && compiler !== 'llvm') {
+        throw new Error('FLPR builds require the LLVM compiler.')
+    }
+    if (mcu !== '') {
+        if (mcu !== 'NRF54L15' && mcu !== 'NRF54LM20B') {
+            throw new Error(`Unknown em.build.Mcu "${mcu}".`)
+        }
+        if (cpu === 'FLPR' && mcu !== 'NRF54L15') {
+            throw new Error(`FLPR is not supported by MCU "${mcu}".`)
+        }
+    }
+    if (cpu === 'FLPR') {
+        throw new Error('FLPR hardware is supported on NRF54L15, but FLPR build support has not yet been integrated.')
+    }
+
+    const lm20 = mcu === 'NRF54LM20B'
     let regs = $outfile('nordic.distro.nrf54/REGS.hpp')
     regs.addFile(lm20
         ? '../nordic.nrf54/nordic.distro.nrf54/REGS-LM20.hpp.txt'
