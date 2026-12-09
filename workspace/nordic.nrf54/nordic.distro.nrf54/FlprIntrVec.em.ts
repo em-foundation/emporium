@@ -14,7 +14,7 @@ export namespace em$meta {
     const VEC_OFF = 16
     export function em$generate() {
         const len = VEC_OFF + intr_list.length
-        let out = $outfile('nordic.distro.nrf54.riscv/intr.cpp')
+        let out = $outfile('nordic.distro.nrf54/intr-flpr.cpp')
         out.addFrag(`
                         |-> //
                         |-> #include <stdint.h>

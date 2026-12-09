@@ -3,7 +3,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#include "intr.cpp"
+#include "intr-flpr.cpp"
 
 extern "C" uint32_t __bss_addr__;
 extern "C" uint32_t __bss_size__;

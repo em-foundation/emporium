@@ -4,8 +4,8 @@ export const $U = $declare('COMPOSITE')
 import * as ArmStartupC from '@em.arch.arm/StartupC.em'
 import * as BoardC from '@nordic.distro.nrf54/BoardC.em'
 import * as CompilerC from '@em.target.compiler/CompilerC.em'
-import * as FlprArtifacts from '@nordic.distro.nrf54.riscv/FlprArtifacts.em'
-import * as FlprIntrVec from '@nordic.distro.nrf54.riscv/IntrVec.em'
+import * as FlprArtifacts from '@nordic.distro.nrf54/FlprArtifacts.em'
+import * as FlprIntrVec from '@nordic.distro.nrf54/FlprIntrVec.em'
 import * as FlprIsrDebug from '@em.arch.riscv/IsrDebug.em'
 import * as IsrDebug from '@em.arch.arm/IsrDebug.em'
 import * as IsrEmpty from '@em.arch.arm/IsrEmpty.em'
@@ -65,7 +65,7 @@ export function em$generate() {
         if (!mcu) throw new Error('FLPR requires an nRF54 family board.')
         FlprArtifacts.generate(mcu === 'NRF54LM20B')
         const out = $outfile('nordic.distro.nrf54/startup.cpp')
-        out.addText('#include "../nordic.distro.nrf54.riscv/startup.cpp"\n')
+        out.addText('#include "startup-flpr.cpp"\n')
         out.close()
         return
     }

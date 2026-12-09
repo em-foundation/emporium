@@ -52,7 +52,9 @@ export function em$run() {
     e$`NRF_SPU00_S->PERIPH[12].PERM |= SPU_PERIPH_PERM_SECATTR_Msk`
     e$`__DSB()`
     $R.VPR00.INITPC.$$ = $cast2<u32>(desc.$$.codeAddr)
+    e$`NVIC_DisableIRQ(GRTC_0_IRQn)`
     $R.VPR00.CPURUN.$$ = 1
-    e$`asm volatile ("wfi")`
-    e$`__builtin_unreachable()`
+    while (true) {
+        e$`asm volatile ("wfi")`
+    }
 }
