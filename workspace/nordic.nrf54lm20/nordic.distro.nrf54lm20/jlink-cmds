@@ -1,9 +1,0 @@
-Device nRF54LM20B_M33
-SelectInterface SWD
-Speed 1000
-Connect
-Halt
-LoadFile .out/main.out.hex
-Reset
-Go
-Exit
