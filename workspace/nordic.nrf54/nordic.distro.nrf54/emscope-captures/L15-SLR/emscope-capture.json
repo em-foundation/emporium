@@ -1,13 +1,13 @@
 {
   "version": 1,
   "program": "em.mark.coremark/CoreMarkC",
-  "board": "nordic.nrf54.riscv://NRF54L15_DK",
-  "setup": "nordic.nrf54.riscv://sram-llvm",
+  "board": "nordic.nrf54://NRF54L15_DK",
+  "setup": "nordic.nrf54://sram-llvm-riscv",
   "imageSizes": {
-    "text": 5112,
+    "text": 5332,
     "const": 436,
     "data": 284,
-    "bss": 1492
+    "bss": 1484
   },
   "acquisition": {
     "mode": "-S",

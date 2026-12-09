@@ -2,12 +2,12 @@
   "version": 1,
   "program": "em.mark.coremark/CoreMarkC",
   "board": "nordic.nrf54://NRF54L15_DK",
-  "setup": "nordic.nrf54://sram-llvm",
+  "setup": "nordic.nrf54://flash-gcc",
   "imageSizes": {
-    "text": 5748,
-    "const": 404,
-    "data": 284,
-    "bss": 1488
+    "text": 6804,
+    "const": 308,
+    "data": 12,
+    "bss": 1836
   },
   "acquisition": {
     "voltage": 3,
