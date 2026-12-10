@@ -16,7 +16,7 @@
         "koffi": "^3.4.0",
         "llvm": "https://github.com/em-foundation/npm-packages/releases/download/resources/llvm-22.1.8.tgz",
         "node-screenshots": "^0.2.8",
-        "segger-jlink": "file:../tools-releng/releng/segger-jlink-9.82.0.tgz",
+        "segger-jlink": "https://github.com/em-foundation/npm-packages/releases/download/resources/segger-jlink-9.82.0-b.tgz",
         "sprintf-js": "^1.1.3",
         "srecord": "https://github.com/em-foundation/npm-packages/releases/download/resources/srecord-1.65.0.tgz",
         "ti-uniflash": "https://github.com/em-foundation/npm-packages/releases/download/resources/ti-uniflash-9.2.0-a.tgz",
