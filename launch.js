@@ -12,7 +12,7 @@ const TOOLS = Path.join(ROOT, 'tools')
 const WORKSPACE = Path.join(ROOT, 'workspace')
 
 const EXTENSIONS = [
-    'the-em-foundation.em-builder@26.4.3',
+    'the-em-foundation.em-builder@26.4.4',
     'Wokwi.wokwi-vscode@3.7.0',
     'ms-vscode.vscode-serial-monitor@0.13.1',
     'ms-vscode.cpptools-extension-pack@1.5.1',
@@ -179,7 +179,7 @@ if (EMBUILDER) {
 }
 
 console.log('EM•porium: updating npm dependencies (this may take a while)…')
-run(['npm', 'install', '--loglevel=error'], !VERBOSE)
+run(['npm', 'install', '--foreground-scripts', ...(VERBOSE ? ['--loglevel=error'] : ['--silent'])])
 
 const installed = (REFRESH || RESET) ? new Set() : installedExtensions()
 
