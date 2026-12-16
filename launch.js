@@ -179,7 +179,7 @@ if (EMBUILDER) {
 }
 
 console.log('EM•porium: updating npm dependencies (this may take a while)…')
-run(['npm', 'install', '--loglevel=error'], !VERBOSE)
+run(['npm', 'install', '--foreground-scripts', ...(VERBOSE ? ['--loglevel=error'] : ['--silent'])])
 
 const installed = (REFRESH || RESET) ? new Set() : installedExtensions()
 

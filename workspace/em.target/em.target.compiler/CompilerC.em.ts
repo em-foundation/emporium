@@ -19,6 +19,7 @@ export function genScript(target: Target, postBuild = '') {
     const compiler = $property('em.build.Compiler', 'llvm')
     const tools = $property('em.build.ToolsHome', '')
     const optimize = $property('em.build.Optimize', 'Oz')
+    const bootFlash = $property('em.build.BootFlash', false) ? 1 : 0
     const windows = process.platform === 'win32'
     const suffix = windows ? '.exe' : ''
     const opt = shellQuote('-' + optimize)
@@ -55,7 +56,7 @@ OUT=.out
 rm -rf "$OUT"
 mkdir "$OUT"
 
-CFLAGS="-D__EM_ARCH_${arch}__ -D__EM_BOOT__=0 -D__EM_BOOT_FLASH__=0 -D__EM_MCU_null__ -D__EM_LANG__=1
+CFLAGS="-D__EM_ARCH_${arch}__ -D__EM_BOOT__=0 -D__EM_BOOT_FLASH__=${bootFlash} -D__EM_MCU_null__ -D__EM_LANG__=1
     -D__EM_CPU_${target.cpu.replaceAll('-', '_')}__ -D__EM_COMPILER_${compiler}__
     ${riscv ? '' : `-D__FPU_PRESENT=${fpu} -D__FPU_USED=${fpu}`}
     -ffunction-sections -fdata-sections -fno-threadsafe-statics

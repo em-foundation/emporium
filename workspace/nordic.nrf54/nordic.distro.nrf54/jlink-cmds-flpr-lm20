@@ -1,0 +1,9 @@
+Device nRF54LM20B_M33
+SelectInterface SWD
+Speed 1000
+Connect
+Halt
+LoadFile .out/merged.hex
+Reset
+Go
+Exit
