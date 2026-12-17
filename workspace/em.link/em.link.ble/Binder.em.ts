@@ -105,6 +105,7 @@ export namespace em$meta {
     function addProps(data: TB.PduData, r: SchemaC.Resource) {
         var props = 0
         if (r.canRead) props |= TB.GATT_CHARACTERISTIC_READ
+        if (r.canWriteWithoutResponse) props |= TB.GATT_CHARACTERISTIC_WRITE_WITHOUT_RESPONSE
         if (r.canWrite) props |= TB.GATT_CHARACTERISTIC_WRITE
         data.$$add(props)
     }

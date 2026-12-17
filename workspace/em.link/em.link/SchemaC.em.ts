@@ -8,6 +8,7 @@ export type Resource = {
     uuid?: string
     canRead: boolean
     canWrite: boolean
+    canWriteWithoutResponse: boolean
     canNotify: boolean
 }
 
@@ -35,6 +36,7 @@ export function makeInfo(uid: string): Info {
             uuid: unit[`${name}_uuid`],
             canRead: !!unit[`${name}_read`],
             canWrite: !!unit[`${name}_write`],
+            canWriteWithoutResponse: unit[`${name}_writeWithoutResponse`] === true,
             canNotify: !!unit[`${name}_notify`],
         })
     }
