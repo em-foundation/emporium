@@ -4,7 +4,6 @@ export const $U = $declare('MODULE')
 import * as AppSchema from '@em.link.ble/BlueJouleOtaS.em'
 import * as Binder from '@em.link.ble/Binder.em'
 import * as BoardC from '@$distro/BoardC.em'
-import * as Connection from '@em.link.ble/Connection.em'
 import * as Controller from '@em.link.ble/Controller.em'
 import * as FiberMgr from '@em.utils/FiberMgr.em'
 import * as LinkC from '@em.link/LinkC.em'
@@ -20,6 +19,7 @@ export namespace em$meta {
     export function em$configure() {
         Controller.security_enabled.$$val = false
         Controller.extended_rx_enabled.$$val = RadioC.RadioDriver.$U!.uid == 'nordic.radio.nrf52/RadioDriver'
+        Controller.data_exchange_limit.$$val = Controller.extended_rx_enabled.$$val ? 5 : 1
         $using(LinkC)
         Binder.AppSchema.$$dlg = AppSchema
         Controller.Led.$$dlg = $delegate(BoardC.AppLed)
@@ -38,7 +38,6 @@ export namespace em$meta {
 //>> ---- em$targ ---- <<//
 
 var cycle_active: bool_t = false
-var access_address: u32
 
 export function em$run() {
     ticker.$$.start(TT.Secs30p2_initMsecs(1000), $cb(tickCb))
@@ -54,14 +53,12 @@ function tickCb() {
 function statusHandler(stat: TL.ConnectionStatus) {
     switch (stat) {
         case TL.ConnectionStatus.OPENING:
-            access_address = Connection.params().$$.accAdr
             AppSchema.resetTransfer()
             break
         case TL.ConnectionStatus.CLOSED:
         case TL.ConnectionStatus.HANGUP:
         case TL.ConnectionStatus.TIMEOUT:
             Controller.stop()
-            if (stat != TL.ConnectionStatus.TIMEOUT) AppSchema.reportTransfer(access_address)
             cycle_active = false
             break
     }

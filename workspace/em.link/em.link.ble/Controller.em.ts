@@ -19,13 +19,17 @@ export const Led = $proxy<LedI.$I>()
 export const Smp = $proxy<SmpI.$I>()
 export const security_enabled = $config<bool_t>(false)
 export const extended_rx_enabled = $config<bool_t>(false)
+export const data_exchange_limit = $config<u8>(1)
+export const data_exchange_trace = $config<bool_t>(false)
 export const public_key_chaining = $config<bool_t>(true) // Optional same-event SMP public-key fragments.
 export const connection_trace = $config<bool_t>(false) // Optional connection-only energy marker.
 export const hfclk_guard_us = $config<u32>(850) // Wake early enough for crystal settling and RX ramp-up.
 
 const rx_adr = $config<Heap.Adr>()
+const second_rx_adr = $config<Heap.Adr>()
 const tx_adr = $config<Heap.Adr>()
 const reqF = $config<FiberMgr.Obj>()
+const secondReqF = $config<FiberMgr.Obj>()
 const statusF = $config<FiberMgr.Obj>()
 const encAckF = $config<FiberMgr.Obj>()
 const status_cb = $config<TL.RecvDoneFxn>()
@@ -35,11 +39,23 @@ export namespace em$meta {
         status_cb.$$val = h
     }
     export function em$construct() {
+        const chained_data = data_exchange_limit.$$val > 1
+        if (data_exchange_limit.$$val < 1 || data_exchange_limit.$$val > 5) {
+            throw new Error('Data exchange limit must be between one and five')
+        }
+        if (chained_data && (!extended_rx_enabled.$$val || security_enabled.$$val)) {
+            throw new Error('Chained Data exchanges require the cleartext extended RX profile')
+        }
+        if (data_exchange_trace.$$val && (!chained_data || connection_trace.$$val)) {
+            throw new Error('Data exchange tracing requires chained Data and exclusive use of DbgA')
+        }
         reqF.$$val = FiberMgr.em$meta.create($cb(reqFB))
+        secondReqF.$$val = chained_data ? FiberMgr.em$meta.create($cb(reqFB), 1) : $null
         statusF.$$val = FiberMgr.em$meta.create($cb(statusFB))
         Link.RadioDriver.em$meta.bindHandler($cb(radioHandler))
         // 251 payload octets plus the three-byte RAM header, rounded up to preserve TX alignment.
         rx_adr.$$val = Heap.em$meta.alloc(extended_rx_enabled.$$val ? 256 : 40)
+        second_rx_adr.$$val = chained_data ? Heap.em$meta.alloc(256) : 0
         tx_adr.$$val = Heap.em$meta.alloc(40)
         LnkTx.em$meta.bindAttBuf(tx_adr.$$val)
         encAckF.$$val = security_enabled.$$val ? FiberMgr.em$meta.create($cb(encAckFB)) : $null
@@ -53,6 +69,9 @@ const ALL_ADV_CHANS = 0x7
 const CHAIN_RESERVE_US = 2500
 const CHAIN_RX_TIMEOUT_MS = 1
 const CHAIN_TX_LIMIT = 4
+// The second RX window must cover both TIFS and a full 251-octet LE 1M packet.
+const DATA_CHAIN_RX_TIMEOUT_MS = 3
+const DATA_CHAIN_RESERVE_US = 4000
 const LL_ENC_REQ = 0x03
 const LL_ENC_REQ_LEN = 23
 const LL_ENC_RSP = 0x04
@@ -73,6 +92,7 @@ const adv_req = <$$<TB.AdvReqHdr>>Heap.opaq(rx_adr)
 const conn_pkt = <$$<TB.ConnPkt>>Heap.opaq(rx_adr)
 const lnk_req = <$$<TB.LnkHdr>>Heap.opaq(rx_adr)
 const rx_buf = <TL.BufPtr>Heap.opaq(rx_adr)
+const second_rx_buf = <TL.BufPtr>Heap.opaq(second_rx_adr)
 const scan_rsp = <$$<TB.AdvHdr>>Heap.opaq(tx_adr)
 
 enum State {
@@ -128,6 +148,8 @@ var event_rx_end_us: u32
 var rx_ctr_hi: u8
 var rx_ctr_lo: u32
 var rx_next_sn: u8
+var rx_req_pending: volatile_t<bool_t> = false
+var second_rx_req_pending: volatile_t<bool_t> = false
 var session_iv: Iv
 var session_skd: Skd
 var tx_ctr_hi: u8
@@ -195,8 +217,8 @@ function preparePendingTx() {
     Link.RadioDriver.prepareTx(tx)
 }
 
-function chooseEncryptedTx(): TL.BufFrame {
-    let tx = LnkTx.choose(lnk_req)
+function chooseEncryptedTx(req: $$<TB.LnkHdr>): TL.BufFrame {
+    let tx = LnkTx.choose(req)
     tx[0] = (tx[0] & ~0x04) | (rx_next_sn >> 1)
     const params = Registry.getParams()
     params.$$.ble_tx_ctr_hi = tx_ctr_hi
@@ -283,6 +305,11 @@ function controller() {
                 return
             }
             case State.EXCH_READY: {
+                if (data_exchange_limit > 1 && rx_req_pending) {
+                    // The previous event's worker still owns the primary DMA slot.
+                    setState(State.CONN_PAUSE)
+                    continue
+                }
                 const deadline = anchor.usecs + Connection.params().$$.interval_us - hfclk_guard_us
                 const remaining = <i32>(deadline - Link.RadioDriver.nowTimeUs())
                 const limit_ms: u16 = remaining >= 1000 ? <u16>(remaining / 1000) : 1
@@ -336,15 +363,18 @@ function doExch(end_ms: u16) {
 }
 
 function exchChain(in_buf: TL.BufPtr): TL.BufFrame {
+    const req = data_exchange_limit > 1 ? $cast2<$$<TB.LnkHdr>>(in_buf) : lnk_req
     const params = Registry.getParams()
     params.$$.ble_exch_buf = $null
     if (event_rx_count == 0) {
-        event_rx_air_us = rxAirtimeUs(lnk_req)
+        event_rx_air_us = rxAirtimeUs(req)
         event_rx_end_us = Link.RadioDriver.getRxEndTimeUs()
     }
     event_rx_count += 1
-    const fresh = (lnk_req.$$.lnkFlags & 0x08) == rx_next_sn
-    if (security_enabled && enc_tx_pending && (lnk_req.$$.lnkFlags & 0x04) != (enc_tx_sn >> 1)) {
+    // Each event starts in the primary slot. Every armed continuation alternates slots.
+    const second_slot = (event_rx_count & 1) == 0
+    const fresh = (req.$$.lnkFlags & 0x08) == rx_next_sn
+    if (security_enabled && enc_tx_pending && (req.$$.lnkFlags & 0x04) != (enc_tx_sn >> 1)) {
         tx_ctr_lo += 1
         if (tx_ctr_lo == 0) tx_ctr_hi += 1
         if (tx_ctr_hi > 0x7f) {
@@ -353,10 +383,10 @@ function exchChain(in_buf: TL.BufPtr): TL.BufFrame {
         }
         enc_tx_pending = false
     }
-    LnkTx.ack(lnk_req)
+    LnkTx.ack(req)
     if (security_enabled) Smp.txAcked()
-    if (security_enabled && enc_rx_enabled && !enc_tx_enabled && lnk_req.$$.pduLen > 0) {
-        if (!lnk_req.$$.isCtrl() || lnk_req.$$.pduLen != 1 || lnk_req.$$.pduPtr()[0] != LL_START_ENC_RSP) {
+    if (security_enabled && enc_rx_enabled && !enc_tx_enabled && req.$$.pduLen > 0) {
+        if (!req.$$.isCtrl() || req.$$.pduLen != 1 || req.$$.pduPtr()[0] != LL_START_ENC_RSP) {
             printf`SMP expected encrypted LL_START_ENC_RSP FAIL\n`()
             fail()
             return $null
@@ -372,16 +402,16 @@ function exchChain(in_buf: TL.BufPtr): TL.BufFrame {
         rsp.$$.pduLen = 1
         LnkTx.setCtrlReady()
         rx_ctr_lo = 1
-        rx_next_sn = (lnk_req.$$.lnkFlags & 0x08) ^ 0x08
+        rx_next_sn = (req.$$.lnkFlags & 0x08) ^ 0x08
         enc_tx_enabled = true
-        return chooseEncryptedTx()
+        return chooseEncryptedTx(req)
     }
     // Do not accept another ATT/signaling request until its response slot is free.
     // Its peer ACK was handled above, so that ACK can release the previous reply.
-    const accepted = fresh && canAcceptRequest()
+    const accepted = fresh && canAcceptRequest(req)
     if (accepted) {
         rx_next_sn ^= 0x08
-        if (security_enabled && enc_rx_enabled && lnk_req.$$.pduLen > 0) {
+        if (security_enabled && enc_rx_enabled && req.$$.pduLen > 0) {
             rx_ctr_lo += 1
             if (rx_ctr_lo == 0) rx_ctr_hi += 1
             if (rx_ctr_hi > 0x7f) {
@@ -395,14 +425,33 @@ function exchChain(in_buf: TL.BufPtr): TL.BufFrame {
         enc_rsp_acked = true
         encAckF.$$.post()
     }
-    if (accepted && lnk_req.$$.pduLen > 0 && !(security_enabled && Smp.accept(lnk_req))) {
-        reqF.$$.post()
+    if (accepted && req.$$.pduLen > 0 && !(security_enabled && Smp.accept(req))) {
+        if (data_exchange_limit > 1 && second_slot) {
+            second_rx_req_pending = true
+            if (data_exchange_trace) Debug.DbgD.clear()
+            secondReqF.$$.post()
+        } else {
+            if (data_exchange_limit > 1) rx_req_pending = true
+            if (data_exchange_trace) Debug.DbgC.clear()
+            reqF.$$.post()
+        }
     }
-    if (security_enabled && enc_tx_enabled) return chooseEncryptedTx()
-    let tx = LnkTx.choose(lnk_req)
+    if (security_enabled && enc_tx_enabled) return chooseEncryptedTx(req)
+    let tx = LnkTx.choose(req)
     // ACK only accepted packets; a busy response slot leaves NESN unchanged.
     tx[0] = (tx[0] & ~0x14) | (rx_next_sn >> 1)
-    if (security_enabled && public_key_chaining && !enc_rx_enabled && lnk_req.$$.pduLen == 0
+    if (event_rx_count < data_exchange_limit && accepted
+        && (req.$$.lnkFlags & 0x10) != 0 && isWriteCommand(req)) {
+        const next_busy = second_slot ? rx_req_pending : second_rx_req_pending
+        if (!next_busy) {
+            const deadline = event_rx_end_us - event_rx_air_us + Connection.params().$$.interval_us - hfclk_guard_us
+            if (<i32>(deadline - Link.RadioDriver.nowTimeUs()) > DATA_CHAIN_RESERVE_US) {
+                params.$$.ble_exch_buf = second_slot ? rx_buf : second_rx_buf
+                params.$$.ble_exch_end_ms = DATA_CHAIN_RX_TIMEOUT_MS
+            }
+        }
+    }
+    if (security_enabled && public_key_chaining && !enc_rx_enabled && req.$$.pduLen == 0
         && (tx[0] & 0x03) != TB.LL_CTRL && tx[1] != 0
         && Smp.publicKeyTxActive() && event_rx_count < CHAIN_TX_LIMIT) {
         const deadline = event_rx_end_us - event_rx_air_us + Connection.params().$$.interval_us - hfclk_guard_us
@@ -421,25 +470,27 @@ function exchChain(in_buf: TL.BufPtr): TL.BufFrame {
     return tx
 }
 
-function canAcceptRequest(): bool_t {
-    if (lnk_req.$$.isCtrl() || lnk_req.$$.pduLen < 4
-        || (lnk_req.$$.lnkFlags & 0x03) != TB.LL_START) return true
-    const cid = lnk_req.$$.l2capPkt().$$.cid16()
-    if (cid == TB.L2CAP_CID_ATT && isWriteCommand()) return true
+function canAcceptRequest(req: $$<TB.LnkHdr>): bool_t {
+    if (req.$$.isCtrl() || req.$$.pduLen < 4
+        || (req.$$.lnkFlags & 0x03) != TB.LL_START) return true
+    const cid = req.$$.l2capPkt().$$.cid16()
+    if (cid == TB.L2CAP_CID_ATT && isWriteCommand(req)) return true
     if (cid == TB.L2CAP_CID_ATT || cid == TB.L2CAP_CID_LE_SIG
-        || (!security_enabled && cid == TB.L2CAP_CID_SMP && isPairingRequest())) {
+        || (!security_enabled && cid == TB.L2CAP_CID_SMP && isPairingRequest(req))) {
         return LnkTx.getAttPkt() != $null
     }
     return true
 }
 
-function isWriteCommand(): bool_t {
-    return lnk_req.$$.pduLen >= 5 && lnk_req.$$.attPkt().$$.opcode == TB.ATT_WRITE_CMD
+function isWriteCommand(req: $$<TB.LnkHdr>): bool_t {
+    return req.$$.pduLen >= 5 && (req.$$.lnkFlags & 0x03) == TB.LL_START
+        && req.$$.l2capPkt().$$.cid16() == TB.L2CAP_CID_ATT
+        && req.$$.attPkt().$$.opcode == TB.ATT_WRITE_CMD
 }
 
-function isPairingRequest(): bool_t {
-    if (lnk_req.$$.pduLen != 4 + SMP_PAIRING_REQUEST_LEN) return false
-    const pdu = lnk_req.$$.pduPtr()
+function isPairingRequest(req: $$<TB.LnkHdr>): bool_t {
+    if (req.$$.pduLen != 4 + SMP_PAIRING_REQUEST_LEN) return false
+    const pdu = req.$$.pduPtr()
     return pdu[0] == SMP_PAIRING_REQUEST_LEN && pdu[1] == 0 && pdu[4] == SMP_PAIRING_REQUEST
 }
 
@@ -511,8 +562,8 @@ function radioOn() {
     Link.RadioDriver.startEnable()
 }
 
-function reqCtrl(rsp_pkt: $$<TB.LnkHdr>): bool_t {
-    const req_pdu = lnk_req.$$.pduPtr()
+function reqCtrl(req: $$<TB.LnkHdr>, rsp_pkt: $$<TB.LnkHdr>): bool_t {
+    const req_pdu = req.$$.pduPtr()
     let rsp_data = TB.LL_REJECT_DATA.$frame(0)
     let unk_flag = false
     const opcode = req_pdu[0]
@@ -527,8 +578,8 @@ function reqCtrl(rsp_pkt: $$<TB.LnkHdr>): bool_t {
                 unk_flag = true
                 break
             }
-            if (lnk_req.$$.pduLen != LL_ENC_REQ_LEN) {
-                printf`SMP bad LL_ENC_REQ len=%d\n`(lnk_req.$$.pduLen)
+            if (req.$$.pduLen != LL_ENC_REQ_LEN) {
+                printf`SMP bad LL_ENC_REQ len=%d\n`(req.$$.pduLen)
                 fail()
             }
             for (const i of $range(8)) session_skd[i] = req_pdu[11 + i]
@@ -554,12 +605,12 @@ function reqCtrl(rsp_pkt: $$<TB.LnkHdr>): bool_t {
                 unk_flag = true
                 break
             }
-            if (lnk_req.$$.pduLen != 1) {
-                printf`SMP bad LL_START_ENC_REQ len=%d\n`(lnk_req.$$.pduLen)
+            if (req.$$.pduLen != 1) {
+                printf`SMP bad LL_START_ENC_REQ len=%d\n`(req.$$.pduLen)
                 fail()
             }
             printf`SMP LL_START_ENC_REQ\n`()
-            lnk_req.$$.print()
+            req.$$.print()
             halt()
             return false
         }
@@ -569,7 +620,7 @@ function reqCtrl(rsp_pkt: $$<TB.LnkHdr>): bool_t {
         }
         case TB.LL_LENGTH_REQ: {
             if (extended_rx_enabled) {
-                if (lnk_req.$$.pduLen != 9) return false
+                if (req.$$.pduLen != 9) return false
                 const peer_tx_octets = Mem.scan16($$(req_pdu[5]))
                 const peer_tx_time = Mem.scan16($$(req_pdu[7]))
                 if (peer_tx_octets < TB.LL_LEGACY_OCTETS || peer_tx_octets > TB.LL_DLE_MAX_OCTETS
@@ -616,22 +667,38 @@ function reqCtrl(rsp_pkt: $$<TB.LnkHdr>): bool_t {
     return true
 }
 
-function reqFB(_: arg_t) {
-    if (lnk_req.$$.isCtrl()) {
+function reqFB(slot: arg_t) {
+    const second_slot = data_exchange_limit > 1 && slot != 0
+    const req = second_slot ? $cast2<$$<TB.LnkHdr>>(second_rx_buf) : lnk_req
+    if (data_exchange_trace) Debug.DbgA.clear()
+    dispatchRequest(req)
+    if (data_exchange_trace) Debug.DbgA.set()
+    // Drive the trace high before releasing the slot, so an ISR can safely mark its next owner.
+    if (second_slot) {
+        if (data_exchange_trace) Debug.DbgD.set()
+        second_rx_req_pending = false
+    } else if (data_exchange_limit > 1) {
+        if (data_exchange_trace) Debug.DbgC.set()
+        rx_req_pending = false
+    }
+}
+
+function dispatchRequest(req: $$<TB.LnkHdr>) {
+    if (req.$$.isCtrl()) {
         const rsp = LnkTx.getCtrlPkt()
         if (rsp == $null) return
-        if (reqCtrl(rsp)) {
+        if (reqCtrl(req, rsp)) {
             LnkTx.setCtrlReady()
         }
     } else {
-        if (lnk_req.$$.pduLen < 4 || (lnk_req.$$.lnkFlags & 0x03) != TB.LL_START) return
-        const l2 = lnk_req.$$.l2capPkt()
+        if (req.$$.pduLen < 4 || (req.$$.lnkFlags & 0x03) != TB.LL_START) return
+        const l2 = req.$$.l2capPkt()
         switch (l2.$$.cid16()) {
             case TB.L2CAP_CID_ATT: {
-                if (lnk_req.$$.pduLen < 5) return
-                const att = lnk_req.$$.attPkt()
-                if (isWriteCommand()) {
-                    Binder.recvWriteCommand(att, lnk_req.$$.pduLen)
+                if (req.$$.pduLen < 5) return
+                const att = req.$$.attPkt()
+                if (isWriteCommand(req)) {
+                    Binder.recvWriteCommand(att, req.$$.pduLen)
                     return
                 }
                 const rsp = LnkTx.getAttPkt()
@@ -675,8 +742,8 @@ function reqFB(_: arg_t) {
             }
             case TB.L2CAP_CID_SMP: {
                 if (security_enabled) {
-                    Smp.unexpected(lnk_req)
-                } else if (isPairingRequest()) {
+                    Smp.unexpected(req)
+                } else if (isPairingRequest(req)) {
                     const rsp = LnkTx.getAttPkt()
                     if (rsp == $null) return
                     rsp.$$.init(TB.LL_START)

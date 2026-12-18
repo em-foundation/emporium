@@ -52,10 +52,6 @@ export function Data_writeCommand(data: Data_T) {
     byte_count += len
 }
 
-export function reportTransfer(access_address: u32) {
-    printf`BlueJoule-OTA transfer count=%d crc=%08x aa=%08x\n`(byte_count, crc_state ^ CRC32_XOR, access_address)
-}
-
 export function Status_read(obuf: TL.BufPtr): u8 {
     Mem.pack32($$(obuf[0]), byte_count)
     Mem.pack32($$(obuf[4]), crc_state ^ CRC32_XOR)
