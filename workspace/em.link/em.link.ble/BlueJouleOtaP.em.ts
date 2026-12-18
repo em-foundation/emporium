@@ -21,7 +21,8 @@ export namespace em$meta {
         const driver = RadioC.RadioDriver.$U!.uid
         const nrf52 = driver == 'nordic.radio.nrf52/RadioDriver'
         const nrf54 = driver == 'nordic.radio.nrf54/RadioDriver'
-        Controller.extended_rx_enabled.$$val = nrf52 || nrf54
+        const cc23 = driver == 'ti.radio.cc23xx/RadioDriver'
+        Controller.extended_rx_enabled.$$val = nrf52 || nrf54 || cc23
         Controller.data_exchange_limit.$$val = Controller.extended_rx_enabled.$$val ? 5 : 1
         $using(LinkC)
         Binder.AppSchema.$$dlg = AppSchema

@@ -22,6 +22,7 @@ import * as RfRegs from '@ti.radio.cc23xx/RfRegs.em'
 import * as RfTrim from '@ti.radio.cc23xx/RfTrim.em'
 import * as RfXtal from '@ti.radio.cc23xx/RfXtal.em'
 import * as Rtc from '@ti.mcu.cc23xx/Rtc.em'
+import * as TB from '@em.link.ble/Types.em'
 import * as TL from '@em.link/Types.em'
 
 enum State {
@@ -290,26 +291,42 @@ export function LRFD_IRQ0_isr$$() {
             }
             rx_end_time = nowTimeUs()
             tx_start = $R.SYSTIM.TIME250N.$$ + (TX_CHAIN_DELAY * 4)
-            if (RfFifo.readPkt(cur_rx_buf, cur_params.$$.ble_acc_adr != 0, CryptoExchange_o.rxEncrypted()) == 0) {
+            const connected = cur_params.$$.ble_acc_adr != 0
+            const encrypted = CryptoExchange_o.rxEncrypted()
+            const rx_limit = cur_params.$$.ble_rx_max_octets
+            const chain = cur_params.$$.ble_chain
+            let rx_size: u8
+            let copied: u8
+            if (connected && !encrypted && rx_limit > 27 && chain != $null) {
+                rx_size = RfFifo.readPktHeader(cur_rx_buf, true, false, rx_limit)
+                copied = copyRxPrefix(cur_rx_buf, rx_size)
+            } else {
+                rx_size = RfFifo.readPkt(cur_rx_buf, connected, encrypted, rx_limit)
+                copied = rx_size
+            }
+            if (rx_size == 0) {
                 cur_rx_buf = $null
                 break
             }
 
-            if (CryptoExchange_o.rxEncrypted()) {
+            if (encrypted) {
                 CryptoExchange_o.deferRx()
                 startTx(cur_chan)
                 return
             }
 
-            if (cur_params.$$.ble_chain != $null) {
-                const tx_buf = cur_params.$$.ble_chain(cur_rx_buf)
-                if (tx_buf != $null) {
-                    tx_chained = true
-                    prepareTx(tx_buf)
-                    startTx(cur_chan)
-                    return
-                }
+            const tx_buf = chain != $null ? chain(cur_rx_buf) : $null
+            if (tx_buf != $null) {
+                tx_chained = true
+                prepareTx(tx_buf)
+                startTx(cur_chan)
             }
+            // TX uses a separate packet FIFO. Finish the RX slot inside this IRQ,
+            // before the posted fiber or the TX completion IRQ can use it.
+            if (copied < rx_size) {
+                RfFifo.readPktPayload(cur_rx_buf, copied, rx_size)
+            }
+            if (tx_buf != $null) return
             break
         }
         case State.TX: {
@@ -336,6 +353,21 @@ export function LRFD_IRQ0_isr$$() {
     $R.LRFDDBELL.IMASK0.$$ = 0
     setState(State.READY)
     if (handler != $null) handler()
+}
+
+function copyRxPrefix(buf: TL.BufPtr, size: u8): u8 {
+    if (size == 0) return 0
+    const header_len = 3
+    if (size > header_len + 27 && (buf[0] & 0x03) == TB.LL_START) {
+        // Two FIFO words give the Controller the L2CAP header, ATT opcode and handle.
+        const prefix_end = header_len + 8
+        RfFifo.readPktPayload(buf, header_len, prefix_end)
+        if (buf[5] == TB.L2CAP_CID_ATT && buf[6] == 0 && buf[7] == TB.ATT_WRITE_CMD) return prefix_end
+        RfFifo.readPktPayload(buf, prefix_end, size)
+    } else {
+        RfFifo.readPktPayload(buf, header_len, size)
+    }
+    return size
 }
 
 function cryptoFB(_: arg_t) {

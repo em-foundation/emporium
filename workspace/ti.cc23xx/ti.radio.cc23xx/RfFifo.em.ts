@@ -26,7 +26,13 @@ export function prepareTX() {
     $R.LRFDPBE.FCFG0.$$ = txcfg
 }
 
-export function readPkt(buf: TL.BufPtr, connected: bool_t, encrypted: bool_t): u8 {
+export function readPkt(buf: TL.BufPtr, connected: bool_t, encrypted: bool_t, rx_max_octets: u8): u8 {
+    const sz = readPktHeader(buf, connected, encrypted, rx_max_octets)
+    if (sz != 0) readPktPayload(buf, connected ? 3 : 2, sz)
+    return sz
+}
+
+export function readPktHeader(buf: TL.BufPtr, connected: bool_t, encrypted: bool_t, rx_max_octets: u8): u8 {
     var word = $reg32[$R.LRFDRXF_BASE]
 
     word = $reg32[$R.LRFDRXF_BASE]
@@ -34,15 +40,20 @@ export function readPkt(buf: TL.BufPtr, connected: bool_t, encrypted: bool_t): u
     buf[0] = <u8>(word >> 16)
     buf[1] = <u8>(word >> 24)
     const payload_len = connected ? buf[1] : (buf[1] & 0x3f)
-    // Controller buffers are 40 bytes. Connected RAM has an extra S1 byte;
-    // advertising/CONNECT_IND retain the original two-byte header.
-    if (payload_len > (connected ? (encrypted ? 31 : 27) : 37)) return 0
+    // The Controller advertises an extended RX limit only with a larger RAM slot.
+    const plain_limit = rx_max_octets != 0 ? rx_max_octets : 27
+    const max_len = connected ? (encrypted ? 31 : plain_limit) : 37
+    if (payload_len > max_len) return 0
+    // Connected RAM includes S1. Advertising and CONNECT_IND use a two-byte header.
     const header_len: u8 = connected ? 3 : 2
     if (connected) buf[2] = 0
-    const sz = <u8>(payload_len + header_len)
-    var i: u8 = header_len
+    return <u8>(payload_len + header_len)
+}
+
+// Every intermediate boundary must fall on a FIFO word boundary relative to the payload start.
+export function readPktPayload(buf: TL.BufPtr, i: u8, sz: u8) {
     while (i < sz) {
-        word = $reg32[$R.LRFDRXF_BASE]
+        const word = $reg32[$R.LRFDRXF_BASE]
 
         buf[i] = <u8>(word >> 0)
         i += 1
@@ -56,7 +67,6 @@ export function readPkt(buf: TL.BufPtr, connected: bool_t, encrypted: bool_t): u
         buf[i] = <u8>(word >> 24)
         i += 1
     }
-    return sz
 }
 
 export function writePkt(buf: TL.BufFrame, connected: bool_t) {
