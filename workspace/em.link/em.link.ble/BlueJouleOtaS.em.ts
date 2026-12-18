@@ -1,6 +1,7 @@
 import '@$$emscript'
 export const $U = $declare('MODULE', SchemaI)
 
+import * as Mem from '@em.utils/Mem.em'
 import * as SchemaI from '@em.link/SchemaI.em'
 import * as TL from '@em.link/Types.em'
 
@@ -21,39 +22,47 @@ export namespace em$meta { }
 
 //>> ---- em$targ ---- <<//
 
-const FIRST_DATA_LEN = 244
+const CRC32_XOR: u32 = 0xffffffff
+const CRC32_POLY: u32 = 0xedb88320
+
+var byte_count: u32 = 0
+var crc_state: u32 = CRC32_XOR
+var receiving: bool_t = false
+
+export function resetTransfer() {
+    byte_count = 0
+    crc_state = CRC32_XOR
+    receiving = false
+}
 
 export function Data_writeCommand(data: Data_T) {
-    if (data.$len != FIRST_DATA_LEN) {
-        printf`BlueJoule-OTA Data FAIL len=%d expected=%d\n`(data.$len, FIRST_DATA_LEN)
-        halt()
+    const len = data.$len
+    if (!receiving || len == 0 || len > 0xffffffff - byte_count) {
+        receiving = false
         return
     }
-    // Match the deterministic payload generator in the revised Zephyr Central.
-    let prng: u32 = 0x6d2b79f5
-    for (const i of $range(FIRST_DATA_LEN)) {
-        prng ^= prng << 13
-        prng ^= prng >> 17
-        prng ^= prng << 5
-        const expected = <u8>prng
-        if (data[i] != expected) {
-            printf`BlueJoule-OTA Data FAIL len=%d offset=%d expected=%02x got=%02x\n`(data.$len, i, expected, data[i])
-            halt()
-            return
+    let crc = crc_state
+    for (const i of $range(len)) {
+        crc ^= data[i]
+        for (const bit of $range(8)) {
+            crc = (crc >> 1) ^ ((crc & 1) ? CRC32_POLY : 0)
         }
     }
-    printf`BlueJoule-OTA Data PASS len=%d matches Zephyr\n`(data.$len)
-    halt()
+    crc_state = crc
+    byte_count += len
+}
+
+export function reportTransfer(access_address: u32) {
+    printf`BlueJoule-OTA transfer count=%d crc=%08x aa=%08x\n`(byte_count, crc_state ^ CRC32_XOR, access_address)
 }
 
 export function Status_read(obuf: TL.BufPtr): u8 {
-    const len = $sizeof<Status_T>()
-    for (const i of $range(len)) {
-        obuf[i] = 0
-    }
-    return len
+    Mem.pack32($$(obuf[0]), byte_count)
+    Mem.pack32($$(obuf[4]), crc_state ^ CRC32_XOR)
+    return $sizeof<Status_T>()
 }
 
 export function Start_write(_ibuf: TL.BufPtr) {
-    // Discovery milestone stub.
+    resetTransfer()
+    receiving = true
 }
