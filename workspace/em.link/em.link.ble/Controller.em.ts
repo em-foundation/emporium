@@ -9,6 +9,7 @@ import * as Heap from '@em.utils/Heap.em'
 import * as LedI from '@em.hal/LedI.em'
 import * as LnkTx from '@em.link.ble/LnkTx.em'
 import * as Link from '@em.link/Link.em'
+import * as Mem from '@em.utils/Mem.em'
 import * as Registry from '@em.link/Registry.em'
 import * as SmpI from '@em.link.ble/SmpI.em'
 import * as TB from '@em.link.ble/Types.em'
@@ -17,6 +18,7 @@ import * as TL from '@em.link/Types.em'
 export const Led = $proxy<LedI.$I>()
 export const Smp = $proxy<SmpI.$I>()
 export const security_enabled = $config<bool_t>(false)
+export const extended_rx_enabled = $config<bool_t>(false)
 export const public_key_chaining = $config<bool_t>(true) // Optional same-event SMP public-key fragments.
 export const connection_trace = $config<bool_t>(false) // Optional connection-only energy marker.
 export const hfclk_guard_us = $config<u32>(850) // Wake early enough for crystal settling and RX ramp-up.
@@ -36,7 +38,8 @@ export namespace em$meta {
         reqF.$$val = FiberMgr.em$meta.create($cb(reqFB))
         statusF.$$val = FiberMgr.em$meta.create($cb(statusFB))
         Link.RadioDriver.em$meta.bindHandler($cb(radioHandler))
-        rx_adr.$$val = Heap.em$meta.alloc(40)
+        // 251 payload octets plus the three-byte RAM header, rounded up to preserve TX alignment.
+        rx_adr.$$val = Heap.em$meta.alloc(extended_rx_enabled.$$val ? 256 : 40)
         tx_adr.$$val = Heap.em$meta.alloc(40)
         LnkTx.em$meta.bindAttBuf(tx_adr.$$val)
         encAckF.$$val = security_enabled.$$val ? FiberMgr.em$meta.create($cb(encAckFB)) : $null
@@ -118,6 +121,7 @@ var enc_start_pending: bool_t
 var enc_tx_enabled: bool_t
 var enc_tx_pending: bool_t
 var enc_tx_sn: u8
+var extended_rx_octets: u8
 var event_rx_air_us: u32
 var event_rx_count: u8
 var event_rx_end_us: u32
@@ -241,6 +245,7 @@ function controller() {
             }
             case State.CONN: {
                 Connection.open(conn_pkt)
+                if (extended_rx_enabled) extended_rx_octets = TB.LL_LEGACY_OCTETS
                 if (security_enabled) {
                     enc_rsp_pending = false
                     enc_rsp_acked = false
@@ -420,11 +425,16 @@ function canAcceptRequest(): bool_t {
     if (lnk_req.$$.isCtrl() || lnk_req.$$.pduLen < 4
         || (lnk_req.$$.lnkFlags & 0x03) != TB.LL_START) return true
     const cid = lnk_req.$$.l2capPkt().$$.cid16()
+    if (cid == TB.L2CAP_CID_ATT && isWriteCommand()) return true
     if (cid == TB.L2CAP_CID_ATT || cid == TB.L2CAP_CID_LE_SIG
         || (!security_enabled && cid == TB.L2CAP_CID_SMP && isPairingRequest())) {
         return LnkTx.getAttPkt() != $null
     }
     return true
+}
+
+function isWriteCommand(): bool_t {
+    return lnk_req.$$.pduLen >= 5 && lnk_req.$$.attPkt().$$.opcode == TB.ATT_WRITE_CMD
 }
 
 function isPairingRequest(): bool_t {
@@ -443,6 +453,7 @@ function exchProf(params: $$<TL.Params>) {
     params.$$.ble_chain = $cb(exchChain)
     params.$$.ble_rx_start_us = anchor.usecs - RX_START_LEAD_US
     params.$$.ble_rx_start_valid = cur_state == State.EXCH && !upd_flag
+    if (extended_rx_enabled) params.$$.ble_rx_max_octets = extended_rx_octets
     if (security_enabled) {
         params.$$.ble_rx_ctr_hi = rx_ctr_hi
         params.$$.ble_rx_ctr_lo = rx_ctr_lo
@@ -557,7 +568,19 @@ function reqCtrl(rsp_pkt: $$<TB.LnkHdr>): bool_t {
             break
         }
         case TB.LL_LENGTH_REQ: {
-            rsp_data = TB.LL_LENGTH_RSP_DATA.$frame(0)
+            if (extended_rx_enabled) {
+                if (lnk_req.$$.pduLen != 9) return false
+                const peer_tx_octets = Mem.scan16($$(req_pdu[5]))
+                const peer_tx_time = Mem.scan16($$(req_pdu[7]))
+                if (peer_tx_octets < TB.LL_LEGACY_OCTETS || peer_tx_octets > TB.LL_DLE_MAX_OCTETS
+                    || peer_tx_time < 328) return false
+                // Cleartext LE 1M has ten fixed on-air octets per packet.
+                const time_limited_octets = (peer_tx_time / 8) - 10
+                extended_rx_octets = <u8>(peer_tx_octets < time_limited_octets ? peer_tx_octets : time_limited_octets)
+                rsp_data = TB.LL_LENGTH_RSP_RX_EXTENDED_DATA.$frame(0)
+            } else {
+                rsp_data = TB.LL_LENGTH_RSP_DATA.$frame(0)
+            }
             break
         }
         case TB.LL_VERSION_IND: {
@@ -585,7 +608,10 @@ function reqCtrl(rsp_pkt: $$<TB.LnkHdr>): bool_t {
         rsp_pkt.$$.addUnkRsp(opcode)
     } else {
         rsp_pkt.$$.addPdu(rsp_data)
-        if (!security_enabled && opcode == TB.LL_FEATURE_REQ) rsp_pkt.$$.pduPtr()[1] &= ~0x01
+        if (opcode == TB.LL_FEATURE_REQ) {
+            if (!security_enabled) rsp_pkt.$$.pduPtr()[1] &= ~0x01
+            if (extended_rx_enabled) rsp_pkt.$$.pduPtr()[1] |= TB.LL_FEATURE_DLE
+        }
     }
     return true
 }
@@ -602,9 +628,15 @@ function reqFB(_: arg_t) {
         const l2 = lnk_req.$$.l2capPkt()
         switch (l2.$$.cid16()) {
             case TB.L2CAP_CID_ATT: {
+                if (lnk_req.$$.pduLen < 5) return
+                const att = lnk_req.$$.attPkt()
+                if (isWriteCommand()) {
+                    Binder.recvWriteCommand(att, lnk_req.$$.pduLen)
+                    return
+                }
                 const rsp = LnkTx.getAttPkt()
                 if (rsp == $null) return
-                if (Binder.reqGatt(lnk_req.$$.attPkt(), rsp)) {
+                if (Binder.reqGatt(att, rsp)) {
                     LnkTx.setAttReady()
                 }
                 break

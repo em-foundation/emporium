@@ -7,6 +7,7 @@ import * as BoardC from '@$distro/BoardC.em'
 import * as Controller from '@em.link.ble/Controller.em'
 import * as FiberMgr from '@em.utils/FiberMgr.em'
 import * as LinkC from '@em.link/LinkC.em'
+import * as RadioC from '@$distro/RadioC.em'
 import * as Registry from '@em.link/Registry.em'
 import * as TickerMgr from '@em.utils/TickerMgr.em'
 import * as TL from '@em.link/Types.em'
@@ -17,6 +18,7 @@ const ticker = $config<TickerMgr.Obj>()
 export namespace em$meta {
     export function em$configure() {
         Controller.security_enabled.$$val = false
+        Controller.extended_rx_enabled.$$val = RadioC.RadioDriver.$U!.uid == 'nordic.radio.nrf52/RadioDriver'
         $using(LinkC)
         Binder.AppSchema.$$dlg = AppSchema
         Controller.Led.$$dlg = $delegate(BoardC.AppLed)

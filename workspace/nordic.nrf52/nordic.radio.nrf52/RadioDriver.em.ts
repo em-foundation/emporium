@@ -177,7 +177,7 @@ export function startRx(buf: TL.BufPtr, chan: u8, timeout: u16) {
     rx_end_time = 0
     rx_timeout = false
     rx_crypto = cur_params.$$.ble_rx_encrypted
-    if (cur_phy == TL.Phy.BLE_1M) setPacketFormat(rx_crypto)
+    if (cur_phy == TL.Phy.BLE_1M) setPacketFormat(rx_crypto, cur_params.$$.ble_rx_max_octets)
     if (rx_crypto) {
         if (cur_phy != TL.Phy.BLE_1M || cur_params.$$.ble_acc_adr == 0) {
             printf`RadioDriver startRx crypto profile FAIL phy=%d access=%08x\n`(<u32>cur_phy, cur_params.$$.ble_acc_adr)
@@ -478,13 +478,14 @@ function rtcTicksToUsecs(ticks: u32): u32 {
     return ((ticks >> 9) * 15625) + (((ticks & 0x1ff) * 15625) >> 9)
 }
 
-function setPacketFormat(encrypted: bool_t) {
+function setPacketFormat(encrypted: bool_t, rx_max_octets: u8 = 0) {
     const connection = cur_params.$$.ble_acc_adr != 0
     $R.RADIO.PCNF0.$$ = ((encrypted ? 5 : 8) << $R.RADIO_PCNF0_LFLEN_Pos)
         | (1 << $R.RADIO_PCNF0_S0LEN_Pos)
         | (encrypted ? (3 << $R.RADIO_PCNF0_S1LEN_Pos) : 0)
         | (connection ? $R.RADIO_PCNF0_S1INCL_Msk : 0)
-    $R.RADIO.PCNF1.$$ = ((encrypted ? 31 : 37) << $R.RADIO_PCNF1_MAXLEN_Pos)
+    const max_len = encrypted ? 31 : (connection && rx_max_octets != 0 ? rx_max_octets : 37)
+    $R.RADIO.PCNF1.$$ = (max_len << $R.RADIO_PCNF1_MAXLEN_Pos)
         | (3 << $R.RADIO_PCNF1_BALEN_Pos) | $R.RADIO_PCNF1_WHITEEN_Msk
 }
 

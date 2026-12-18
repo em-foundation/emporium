@@ -11,6 +11,7 @@ export const AppSchema = $proxy<SchemaI.$I>()
 
 type ResourceReadCb = cb_t<[TL.BufPtr], u8>
 type ResourceWriteCb = cb_t<[TL.BufPtr]>
+type ResourceWriteCommandCb = cb_t<[TL.BufFrame]>
 
 const ADV_DATA = $table<u8>()
 const ATT_ERROR_DATA = $table<u8>()
@@ -27,6 +28,7 @@ const READ_FUNCS = $table<ResourceReadCb>()
 const SCAN_RSP_DATA = $table<u8>()
 const TYPE_ERROR_DATA = $table<u8>()
 const WRITE_FUNCS = $table<ResourceWriteCb>()
+const WRITE_COMMAND_FUNCS = $table<ResourceWriteCommandCb>()
 
 const READABLE_MASK = $config<u32>()
 const WRITABLE_MASK = $config<u32>()
@@ -53,6 +55,8 @@ export namespace em$meta {
             if (r.canWrite) wr_mask |= (1 << idx)
             READ_FUNCS.$$add(r.canRead ? $cb(`${r.name}_read`, schema_cname) : $cb(null))
             WRITE_FUNCS.$$add(r.canWrite ? $cb(`${r.name}_write`, schema_cname) : $cb(null))
+            WRITE_COMMAND_FUNCS.$$add(r.canWriteWithoutResponse && r.hasWriteCommand
+                ? $cb(`${r.name}_writeCommand`, schema_cname) : $cb(null))
             idx += 1
         }
         READABLE_MASK.$$val = rd_mask
@@ -384,6 +388,19 @@ function writeResource(idx: u16, src: TL.BufPtr) {
         return
     }
     write_fxn(src)
+}
+
+export function recvWriteCommand(att: $$<TB.AttPkt>, pdu_len: u8) {
+    const len = att.$$.len
+    // A complete L2CAP payload includes the ATT opcode and two-byte handle.
+    if (att.$$.lenHi0 != 0 || len < 3 || pdu_len != 4 + len) return
+    const data = <TL.BufPtr>att.$$.dataPtr()
+    const handle = Mem.scan16($$(data[0]))
+    if (!isValidResourceHandle(handle)) return
+    const write_fxn = WRITE_COMMAND_FUNCS[resourceIndex(handle)]
+    if (write_fxn == null) return
+    const value = <TL.BufPtr>att.$$.gattValPtr()
+    write_fxn(value.$frame(len - 3))
 }
 
 function writeValue(handle: u16, src: TL.BufPtr, rsp_pkt: $$<TB.LnkHdr>): bool_t {

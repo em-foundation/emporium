@@ -84,6 +84,9 @@ export const LL_VERSION_IND = 0x0C
 export const LL_REJECT_IND = 0x0D
 export const LL_LENGTH_REQ = 0x14
 export const LL_LENGTH_RSP = 0x15
+export const LL_FEATURE_DLE = 0x20
+export const LL_LEGACY_OCTETS = 27
+export const LL_DLE_MAX_OCTETS = 251
 
 export const MAN_ID_LO = 0x4C
 export const MAN_ID_HI = 0x0B
@@ -251,6 +254,12 @@ export const LL_FEATURE_RSP_DATA = $table<u8>([
 
 export const LL_LENGTH_RSP_DATA = $table<u8>([
     LL_LENGTH_RSP, 0xFB, 0x00, 0x48, 0x08, 0xFB, 0x00, 0x48, 0x08 // not used now
+])
+
+export const LL_LENGTH_RSP_RX_EXTENDED_DATA = $table<u8>([
+    LL_LENGTH_RSP,
+    LL_DLE_MAX_OCTETS, 0x00, 0x48, 0x08, // RX: 251 octets, 2120 us
+    LL_LEGACY_OCTETS, 0x00, 0x48, 0x01, // TX: 27 octets, 328 us
 ])
 
 export const LL_REJECT_DATA = $table<u8>([
