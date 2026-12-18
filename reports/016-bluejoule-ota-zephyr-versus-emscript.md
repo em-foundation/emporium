@@ -2,9 +2,9 @@
 
 **Report date:** 2026-12-18  
 **Status:** Preliminary engineering results — candidate benchmark  
-**Repository snapshot:** EM•porium `dev` at [commit pending]  
+**Repository snapshot:** EM•porium `dev` at [`1448ba4`](https://github.com/em-foundation/emporium/tree/1448ba46ffbcbe04e6fc443911d68ceb1609345b) (report snapshot; not the measured firmware revision)  
 **Targets:** Nordic nRF52832, Nordic nRF54L15, TI CC2340R5  
-**Measurement setup:** Nordic Power Profiler Kit II (PPK2)
+**Measurement setup:** Nordic Power Profiler Kit II (PPK2), 3.0 V supply
 
 ## TLDR
 
@@ -15,15 +15,23 @@
 - No payload accumulation.
 - Approximately 500 B of additional code.
 - Approximately 500 B of additional SRAM.
-- Over 10× smaller firmware images.
+- Application-processor images: approximately 10–13 KB.
+- Over 10× smaller firmware images on Nordic.
 - Approximately 1 KB of data SRAM, excluding stack.
-- Comparable or lower transaction energy
+- Comparable or lower transaction energy.
 - Further savings through TI SRAM execution.
 - Comparable Cortex-M33 and RISC-V energy consumption.
 - Three chips, four CPU architectures, five configurations.
 - Preliminary results, not official benchmark scores.
 
 [← EM•Reports index](README.md)
+
+## Related Reports
+
+- [EMR 1 — BlueJoule-GATT v0 Definition](001-bluejoule-gatt-definition.md)
+- [EMR 9 — nRF54 On-Chip Core Results: Cortex-M33 vs RISC-V](009-nrf54-on-chip-core-results-cortex-m33-vs-riscv.md)
+- [EMR 14 — nRF91 Modem Host: Zephyr versus EM•Script](014-nrf91-modem-host-zephyr-vs-emscript.md)
+- [EMR 15 — BlueJoule-OTA: Exploring Bulk BLE Data Transfer](015-bluejoule-ota-exploring-bulk-ble-data-transfer.md)
 
 ## 1. Introduction
 
@@ -39,7 +47,7 @@ The investigation focuses on three principal questions:
 
 The investigation also explores alternative processor architectures and memory execution configurations using a common BLE software architecture.
 
-Earlier exploratory work documented in EMR 15 established the basis for this workload. The present report incorporates subsequent refinements and supersedes the corresponding preliminary measurements.
+Earlier exploratory work documented in [EMR 15](015-bluejoule-ota-exploring-bulk-ble-data-transfer.md) established the basis for this workload. The present report incorporates subsequent refinements and supersedes the corresponding preliminary measurements.
 
 These results represent an engineering comparison rather than official BlueJoule benchmark scores.
 
@@ -76,7 +84,7 @@ The workload deliberately excludes encryption, flash programming, and firmware i
 
 ## 3. Scaling the BLE Architecture
 
-The EM•Script implementation extends the existing Basic GATT architecture with two capabilities:
+The EM•Script implementation extends the existing Basic GATT architecture ([EMR 1](001-bluejoule-gatt-definition.md)) with two capabilities:
 
 - Reception of larger Link Layer packets.
 - Asynchronous processing of Write Without Response requests.
@@ -85,14 +93,14 @@ The original architecture supports a single packet exchange per connection event
 
 Two alternating 256-byte receive buffers allow the radio to receive one packet while the application processes another. Deferred execution separates application processing from time-critical radio operations without copying the payload into intermediate storage.
 
-| Exchanges per event | Payload transfer time |
+| Exchanges per event (nRF52832) | Payload transfer time |
 | --- | ---: |
 | 2 | 302.07 ms |
 | 5 | 122.06 ms |
 
 With five exchanges per connection event, EM•Script matches Zephyr's measured payload throughput of approximately **655 kbps**.
 
-Application processing typically completes within 335 µs of packet acceptance, comfortably within the observed 2.47 ms spacing between full-length packet receptions.
+On the nRF52832, application processing typically completes within 335 µs of packet acceptance, comfortably within the observed 2.47 ms spacing between full-length packet receptions.
 
 Increasing throughput from two to five exchanges requires no additional code or buffer storage.
 
@@ -104,15 +112,19 @@ The resulting architecture supports continuous streaming with bounded memory req
 
 The EM•Script implementation achieves throughput parity with Zephyr while requiring substantially less program and data memory.
 
-### Firmware Image Size
+### Program Memory
 
-| Platform | Zephyr | EM•Script | Reduction factor |
+| Platform | Zephyr (FLASH used) | EM•Script (application-processor image) | Stored-image reduction factor |
 | --- | ---: | ---: | ---: |
 | nRF52832 | 110,152 B | 10,232 B | 10.8× |
 | nRF54L15 | 143,352 B | 9,600 B | 14.9× |
-| CC2340R5 | 165,700 B | 12,768 B | 13.0× |
+| CC2340R5 | 165,700 B | 12,768 B | 7.8× (including radio firmware) |
 
-EM•Script retains its existing BLE security machinery, even though the workload uses an unencrypted connection.
+The EM•Script figures count code, constants, and initialized data. On the CC2340R5, an additional 8,444 bytes of vendor radio firmware reside in FLASH and load directly into dedicated radio memory, never occupying application-processor SRAM. Including that firmware gives 21,212 bytes of stored program content. The separate 2,048-byte TI configuration area is excluded from the comparison.
+
+The approximately 12 KB application-processor footprint remains the key figure when considering SRAM execution: FLASH capacity poses less of a constraint than the SRAM required to hold executable code and constants.
+
+EM•Script retains security-related BLE machinery, even though the workload uses an unencrypted connection.
 
 ### Data SRAM
 
@@ -162,7 +174,7 @@ The measurement window encompasses the complete connection transaction, rather t
 
 Although EM•Script exhibits slightly longer overall transactions, both implementations achieve equivalent payload throughput.
 
-Radio activity dominates energy consumption during bulk transfer. Consequently, the substantial reduction in firmware size does not translate into a proportional reduction in transaction energy.
+Radio activity dominates energy consumption during bulk transfer. Consequently, the substantial reduction in software footprint does not translate into a proportional reduction in transaction energy.
 
 EM•Script nevertheless achieves comparable or lower energy consumption across all three platforms while maintaining a significantly smaller memory footprint.
 
@@ -181,7 +193,7 @@ The CC2340R5 supports execution from either FLASH or SRAM.
 | FLASH | 2,220 µJ |
 | SRAM | 2,034 µJ |
 
-Execution from SRAM reduces transaction energy by 8.4% without modifying the application or common BLE architecture.
+The measured SRAM configuration consumes 8.4% less transaction energy without modifying the application or common BLE architecture. Its SRAM-resident code, vectors, and constants occupy 12,748 bytes; committed data SRAM adds 1,032 bytes, excluding the execution stack.
 
 ### Alternative Processor Architectures
 
@@ -192,7 +204,7 @@ The nRF54L15 supports both Cortex-M33 and RISC-V execution.
 | Cortex-M33 | NVM | 1,226 µJ |
 | RISC-V | SRAM | 1,237 µJ |
 
-Both configurations exhibit remarkably similar energy consumption. Since the execution memory also differs, this comparison does not isolate the energy characteristics of the processor architectures themselves.
+Both configurations exhibit remarkably similar energy consumption, consistent with the earlier Basic GATT investigation in [EMR 9](009-nrf54-on-chip-core-results-cortex-m33-vs-riscv.md). Since the execution memory also differs, this comparison does not isolate the energy characteristics of the processor architectures themselves. The RISC-V energy capture remains preliminary pending packet-level validation.
 
 Across the investigation, a common EM•Script application and BLE architecture span three chips, four CPU architectures, and five execution configurations.
 
@@ -205,13 +217,19 @@ BlueJoule-OTA demonstrates that a compact BLE implementation can achieve high-th
 Across three MCU platforms, EM•Script delivers:
 
 - Equivalent payload throughput to Zephyr.
-- More than 10× smaller firmware images.
+- Application-processor images of approximately 10–13 KB.
 - Approximately 1 KB of committed data SRAM, excluding stack.
 - Comparable or lower transaction energy.
 
 Extending Basic GATT to support bulk transfer requires only modest additional code and data memory. Two alternating receive buffers accommodate continuous streaming without storage requirements proportional to the payload size.
 
 The same software architecture also accommodates different radio implementations, processor architectures, and execution memories.
+
+These results reinforce an earlier observation from the nRF91 cellular investigation documented in [EMR 14](014-nrf91-modem-host-zephyr-vs-emscript.md). When radio activity dominates transaction energy, even dramatic reductions in software footprint may yield only modest energy savings.
+
+Achieving comparable radio transaction energy with substantially less software represents an important result in its own right. The smaller implementation leaves more memory available for application functionality and makes SRAM execution practical.
+
+In deployed systems, bulk transfers may occur infrequently. Application processing, sleep consumption, and memory retention between radio transactions offer additional opportunities for energy savings beyond those measured by this workload.
 
 Future work will explore encrypted bulk transfer, higher-speed BLE PHYs, and hardware-specific energy optimizations.
 
