@@ -22,7 +22,7 @@
 * Removed generated tour screenshots from version control
 * Updated cross-platform J-Link installer provisioning
 * Requires Node.js 22.15.0 or later
-* EM•Script CLI pinned to 26.4.3
+* EM•Script CLI pinned to 26.4.4
 * EM•Builder pinned to 26.4.4
 * EM•Scope pinned to 26.2.4
 * SEGGER J-Link pinned to 9.82.0-b
