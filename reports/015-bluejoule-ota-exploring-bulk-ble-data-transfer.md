@@ -2,6 +2,7 @@
 
 **Report date:** 2026-12-17  
 **Status:** Preliminary engineering results — candidate benchmark  
+**Repository snapshot:** EM•porium `dev` at [`0e94c2b`](https://github.com/em-foundation/emporium/tree/0e94c2b0c63b9baf02886fbf29d1ea64fb6a9c26) (report/index snapshot; not the measured firmware revision)  
 **Targets:** Nordic nRF52832, Nordic nRF54L15, TI CC2340R5  
 **Measurement setup:** Nordic Power Profiler Kit II (PPK2)
 
