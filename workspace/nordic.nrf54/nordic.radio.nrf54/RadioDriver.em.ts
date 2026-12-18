@@ -6,7 +6,6 @@ import * as $R from '@nordic.distro.nrf54/REGS.em'
 import * as Channel from '@em.link.ble/Channel.em'
 import * as Common from '@em.mcu/Common.em'
 import * as Debug from '@em.lang/Debug.em'
-import * as GlobalInterrupts from '@em.arch.arm/GlobalInterrupts.em'
 import * as Heap from '@em.utils/Heap.em'
 import * as Link from '@em.link/Link.em'
 import * as Mem from '@em.utils/Mem.em'
@@ -70,7 +69,7 @@ const RX_SCHEDULE_MIN_US = 64
 const RX_SCHEDULE_MAX_US = 5000
 
 export function disable() {
-    const key = GlobalInterrupts.disable()
+    const key = Common.GlobalInterrupts.disable()
     prepared_tx_buf = $null
     cancelRxStart()
     Rtc.disableAux()
@@ -104,7 +103,7 @@ export function disable() {
     // FIX: shortcuts remain cleared from before RADIO disable
     HfXtal.stop()
     $R.POWER.TASKS_LOWPWR.$$ = 1 // FIX: release the radio clock/power requirement between events
-    GlobalInterrupts.restore(key)
+    Common.GlobalInterrupts.restore(key)
 }
 
 export function enable() {
@@ -174,7 +173,7 @@ export function startCw(chan: u8, power: i8) {
 }
 
 export function startEnable() {
-    const key = GlobalInterrupts.disable()
+    const key = Common.GlobalInterrupts.disable()
     const cold_start = cur_state == State.IDLE
     if (cold_start) HfXtal.start() // retain the proven XOSTARTED polling and XOTUNE sequence
     setup()
@@ -187,7 +186,7 @@ export function startEnable() {
         setState(State.READY)
         if (radio_handler != $null) radio_handler()
     }
-    GlobalInterrupts.restore(key)
+    Common.GlobalInterrupts.restore(key)
 }
 
 function hfSettledHandler() {
@@ -295,13 +294,13 @@ export function waitReady() {
     const pause_level = hf_pending ? hf_pause_level : Common.Idle.getLevel()
     Common.Idle.setLevel(1)
     while (true) {
-        const key = GlobalInterrupts.disable() // FIX: readiness must not arrive between the check and WFI
+        const key = Common.GlobalInterrupts.disable() // FIX: readiness must not arrive between the check and WFI
         if (cur_state == State.READY) {
-            GlobalInterrupts.restore(key)
+            Common.GlobalInterrupts.restore(key)
             break
         }
         Common.Idle.exec()
-        GlobalInterrupts.restore(key)
+        Common.GlobalInterrupts.restore(key)
     }
     Common.Idle.setLevel(pause_level)
 }
@@ -437,13 +436,19 @@ function usesHardwareTifs(): bool_t {
 }
 
 function armTifs(shorts: u32, ramp_state: u32, active_state: u32): bool_t {
-    const key = GlobalInterrupts.disable()
+    const key = Common.GlobalInterrupts.disable()
     if ($R.RADIO.EVENTS_READY.$$ != 0 || $R.RADIO.STATE.$$ != ramp_state) {
-        GlobalInterrupts.restore(key)
+        Common.GlobalInterrupts.restore(key)
         return false
     }
     $R.RADIO.EVENTS_PHYEND.$$ = 0
-    e$`__DSB()`
+    e$`
+    #ifdef __riscv
+    asm volatile ("fence iorw, iorw" ::: "memory");
+    #else
+    __DSB();
+    #endif
+    `
     Common.Irq.clear(e$`RADIO_0_IRQn`)
     $R.RADIO.INTENSET00.$$ = $R.RADIO_INTENSET00_PHYEND_Msk
     Common.Irq.enable(e$`RADIO_0_IRQn`)
@@ -451,7 +456,7 @@ function armTifs(shorts: u32, ramp_state: u32, active_state: u32): bool_t {
     $R.RADIO.SHORTS.$$ = shorts
     const armed = $R.RADIO.EVENTS_READY.$$ == 0 || $R.RADIO.STATE.$$ == active_state
     if (armed) tifs_pending = false
-    GlobalInterrupts.restore(key)
+    Common.GlobalInterrupts.restore(key)
     return armed
 }
 

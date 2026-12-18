@@ -14,8 +14,10 @@ export { PacketCrypto, RadioDriver }
 const ENERGY_TRACE = false
 
 export function em$configure() {
-    Idle.energy_trace.$$val = ENERGY_TRACE
-    Idle.connection_trace.$$val = true
+    if ($property('em.build.Cpu', 'CortexM33') !== 'FLPR') {
+        Idle.energy_trace.$$val = ENERGY_TRACE
+        Idle.connection_trace.$$val = true
+    }
     HfXtal.energy_trace.$$val = ENERGY_TRACE
     RadioDriver.energy_trace.$$val = ENERGY_TRACE
     RadioDriver.packet_crypto_enabled.$$val = Controller.security_enabled.$$val

@@ -36,14 +36,14 @@ export function encrypt(key: Aes128I.Key_Ref, src: Aes128I.Block_Ref, dst: Aes12
     $R.ECB00.OUT.PTR.$$ = $cast2<u32>(out_jobs.$ptr())
     $R.ECB00.EVENTS_END.$$ = 0
     $R.ECB00.EVENTS_ERROR.$$ = 0
-    e$`__DMB()`
+    dmaFence()
     $R.ECB00.TASKS_START.$$ = 1
     let polls: u32 = 0
     while ($R.ECB00.EVENTS_END.$$ == 0 && $R.ECB00.EVENTS_ERROR.$$ == 0 && polls < POLL_LIMIT) polls += 1
     const complete = $R.ECB00.EVENTS_END.$$ != 0 && $R.ECB00.EVENTS_ERROR.$$ == 0
     const error = $R.ECB00.ERRORSTATUS.$$
     $R.ECB00.TASKS_STOP.$$ = 1
-    e$`__DMB()`
+    dmaFence()
     $R.ECB00.IN.PTR.$$ = 0
     $R.ECB00.OUT.PTR.$$ = 0
     for (const i of $range(4)) $R.ECB00.KEY.VALUE[i].$$ = 0
@@ -55,4 +55,14 @@ export function encrypt(key: Aes128I.Key_Ref, src: Aes128I.Block_Ref, dst: Aes12
         return
     }
     Mem.cpy(dst, output.$ptr(), Aes128I.BLOCK_LEN)
+}
+
+function dmaFence() {
+    e$`
+    #ifdef __riscv
+    asm volatile ("fence iorw, iorw" ::: "memory");
+    #else
+    __DMB();
+    #endif
+    `
 }
