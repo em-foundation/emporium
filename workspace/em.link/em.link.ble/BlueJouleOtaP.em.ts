@@ -18,7 +18,10 @@ const ticker = $config<TickerMgr.Obj>()
 export namespace em$meta {
     export function em$configure() {
         Controller.security_enabled.$$val = false
-        Controller.extended_rx_enabled.$$val = RadioC.RadioDriver.$U!.uid == 'nordic.radio.nrf52/RadioDriver'
+        const driver = RadioC.RadioDriver.$U!.uid
+        const nrf52 = driver == 'nordic.radio.nrf52/RadioDriver'
+        const nrf54 = driver == 'nordic.radio.nrf54/RadioDriver'
+        Controller.extended_rx_enabled.$$val = nrf52 || nrf54
         Controller.data_exchange_limit.$$val = Controller.extended_rx_enabled.$$val ? 5 : 1
         $using(LinkC)
         Binder.AppSchema.$$dlg = AppSchema

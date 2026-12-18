@@ -209,7 +209,7 @@ export function startRx(buf: TL.BufPtr, chan: u8, timeout: u16) {
     rx_timeout = false
     rx_crypto = packet_crypto_enabled && cur_params.$$.ble_rx_encrypted
     if (packet_crypto_enabled && rx_crypto) requireConnectionCrypto()
-    setPacketLimit(packet_crypto_enabled && rx_crypto)
+    setPacketLimit(packet_crypto_enabled && rx_crypto, cur_params.$$.ble_rx_max_octets)
     if (packet_crypto_enabled && rx_crypto) Link.PacketCrypto.prepareRx(buf, cur_params.$$.ble_rx_ctr_lo, cur_params.$$.ble_rx_ctr_hi)
     $R.RADIO.PACKETPTR.$$ = $cast2<u32>(buf)
     $R.RADIO.FREQUENCY.$$ = Channel.getFreqOff(chan)
@@ -334,9 +334,12 @@ export function RADIO_0_isr$$() {
             if (rx_timeout) break
             rx_end_time = nowTimeUs()
             Rtc.disableAux()
-            if (cur_phy == TL.Phy.BLE_1M && ($R.RADIO.CRCSTATUS.$$ == 0 || cur_rx_buf[1] > (packet_crypto_enabled && rx_crypto ? 31 : 37))) { // FIX: reject corrupt/oversized BLE RX before callbacks
-                cur_rx_buf = $null
-                break
+            if (cur_phy == TL.Phy.BLE_1M) {
+                const max_len: u32 = ($R.RADIO.PCNF1.$$ & $R.RADIO_PCNF1_MAXLEN_Msk) >> $R.RADIO_PCNF1_MAXLEN_Pos
+                if ($R.RADIO.CRCSTATUS.$$ == 0 || cur_rx_buf[1] > max_len) {
+                    cur_rx_buf = $null
+                    break
+                }
             }
             if (packet_crypto_enabled && rx_crypto) {
                 let counter_lo = cur_params.$$.ble_rx_ctr_lo
@@ -510,8 +513,10 @@ function requireConnectionCrypto() {
     }
 }
 
-function setPacketLimit(encrypted: bool_t) {
+function setPacketLimit(encrypted: bool_t, rx_max_octets: u8 = 0) {
     if (cur_phy != TL.Phy.BLE_1M) return
+    const connection = cur_params.$$.ble_acc_adr != 0
+    const max_len = encrypted ? 31 : (connection && rx_max_octets != 0 ? rx_max_octets : 37)
     $R.RADIO.PCNF1.$$ = ($R.RADIO.PCNF1.$$ & ~$R.RADIO_PCNF1_MAXLEN_Msk)
-        | ((encrypted ? 31 : 37) << $R.RADIO_PCNF1_MAXLEN_Pos)
+        | (max_len << $R.RADIO_PCNF1_MAXLEN_Pos)
 }
