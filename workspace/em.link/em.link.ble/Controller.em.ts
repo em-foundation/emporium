@@ -683,6 +683,8 @@ function reqFB(slot: arg_t) {
     }
 }
 
+// Pass the selected RX slot once, so field loads share the same packet pointer.
+a$`noinline`
 function dispatchRequest(req: $$<TB.LnkHdr>) {
     if (req.$$.isCtrl()) {
         const rsp = LnkTx.getCtrlPkt()
