@@ -10,7 +10,7 @@ const use_sram = $config<bool_t>()
 
 export namespace em$meta {
     export function em$construct() {
-        use_sram.$$val = $property('em.lang.BootFlash', false)
+        use_sram.$$val = $property('em.build.BootFlash', false)
     }
 }
 
@@ -19,6 +19,10 @@ export function isWarm(): bool_t {
 }
 
 export function startup(): void {
+    // Install SRAM vectors before any startup hook can enable a pending IRQ.
+    e$`SCB->VTOR = (uint32_t)(&__vector_table)`
+    e$`__DSB()`
+    e$`__ISB()`
     Debug.startup()
     $['%%a:'](2)
     $R.CKMD.IMSET.$$ =

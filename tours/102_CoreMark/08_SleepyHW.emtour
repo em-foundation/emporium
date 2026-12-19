@@ -6,11 +6,13 @@ files:
   - .assets/img-102-08-01.png
   - .assets/img-102-08-02.png
   - .assets/img-102-08-03.png
+  - em.prog:em.examples.basic/Ex02_BlinkerP.em.ts
   - .assets/img-102-08-04.png
 
 steps:
   - cmds:
       - view 2
+      - reveal 6
 
     text: |
       {[ht,$start]&thinsp;Signal Capture on Real Hardware}
@@ -29,6 +31,7 @@ steps:
 
   - cmds:
       - view 3
+      - reveal 6
     text: |
       {[ht,monitor_heart]&thinsp;A Real Hardware Logic Analyzer}
 
@@ -50,7 +53,36 @@ steps:
       ☑️&thinsp; plug the USB logic analyzer into your host PC
 
   - cmds:
+      - view 7
+      - reveal 6
+    text: |
+      {[ht,ssid_chart]&thinsp;An Alternative to PulseView}
+
+      **Saleae Logic 2** offers another way to capture and inspect the same eight signals.&thinsp; Later tours will use this software.
+
+      <div class="em-info">
+
+      Find a link to **Logic 2** on the **EM&bull;Home** tab.
+
+      </div>
+
+      Launch **Logic 2** with your analyzer _unplugged_, and then open `logic2.sal` {[dc,1]}&thinsp; found in the Emporium root.
+
+      Explore this _read-only_ capture of {[cu]BlinkerP}&thinsp;{[dc,2]}&thinsp;, and then _plug in_ your analyzer.
+
+      **Logic 2** detects your analyzer and opens a _new_ recording session {[dc,3]}.&thinsp; The status bar confirms the connection.
+
+      To start recording, first click the blue **Start** button {[dc,4]} and then reset your board to trigger the capture.
+
+      <div class="em-info">
+
+      Back to **PulseView** &ndash; but feel free to use **Logic 2** instead.
+
+      </div>
+
+  - cmds:
       - view 4
+      - reveal 6
     text: |
       {[ht,settings]&thinsp;Configuring PulseView}
 
@@ -72,6 +104,7 @@ steps:
 
   - cmds:
       - view 5
+      - reveal 6
     text: |
       {[ht,cycle]&thinsp;Steady-State Workflow}
 
@@ -110,30 +143,6 @@ steps:
       💡&thinsp;Practice scrolling&thinsp;&middot;&thinsp;zooming within the signal capture.
 
       ❓&thinsp;And don't hesitate to ask for help at [Discussions](https://github.com/em-foundation/emporium/discussions).
-
-  - cmds:
-      - view 6
-    text: |
-      {[ht,monitor_heart]&thinsp;Using Saleae Logic 2}
-
-      **PulseView** provides essential tooling for viewing logic cap&shy;tures &ndash; whether sourced from simulated or real HW.
-
-      The **Logic 2** software from [Saleae](https://www.saleae.com/downloads) offers an advanced al&shy;ternative &ndash; but without support for `PI_PICO-$$sim`.
-
-      <div class="em-info">
-
-      Fortunately, **Logic 2** works with the inexpensive (Saleae-compatible) logic analyzers described earlier {[tr,102/08/02]}.
-
-      </div>
-
-      {[DC,1]} ensure **Logic 2** detects your analyzer<br>
-      {[DC,2]} select the **File &gt; Presets** menu item<br>
-      {[DC,3]} **Import** the file `emporium/EMporium.logic2Preset`<br>
-      {[DC,4]} **Load** the newly-created **EMporium** preset<br>
-      {[DC,5]} click the **Start** button to begin recording<br>
-      {[DC,6]} click the **Stop** button to end recording<br>
-
-      ❓&thinsp;Visit the [Discussions](https://github.com/em-foundation/emporium/discussions) for more information.
 
   - cmds:
       - open 1

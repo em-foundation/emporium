@@ -1,0 +1,27 @@
+span:
+    offset: 5475
+    width: 400000
+events:
+    -
+        offset: 55475
+        width: 2000
+    -
+        offset: 155475
+        width: 2000
+    -
+        offset: 255475
+        width: 2000
+    -
+        offset: 355475
+        width: 2000
+excluded: []
+event_width: 2000
+sleep:
+    avg: 0.000004762864956205704
+    std: 0.0000022726076055132588
+    'off': 180475
+    width: 50000
+options:
+    - '--trim 4'
+    - '--event-window 20'
+version: 26.2.4

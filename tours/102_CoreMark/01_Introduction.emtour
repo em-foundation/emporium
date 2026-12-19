@@ -92,7 +92,7 @@ steps:
       Two [GREEN] `AppLed` winks bracket algorithm execution; printed output then appears before program termination:
 
       ```
-        usecs = 123871
+        usecs = 126854
         list crc = e714
         matrix crc = 1fd7
         state crc = 8e3a

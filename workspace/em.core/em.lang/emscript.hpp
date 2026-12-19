@@ -1,8 +1,10 @@
 #ifndef emscript__M
 #define emscript__M
 
+#ifndef __EM_FREESTANDING_HEADERS__
 #include <cstring>
 #include <math.h>
+#endif
 #include <stddef.h>
 #include <stdint.h>
 
@@ -17,6 +19,33 @@ static void em__fail();
 static void em__halt();
 
 namespace em {
+
+    inline int mem_cmp(const uint8_t* lhs, const uint8_t* rhs, size_t size) {
+#ifdef __EM_FREESTANDING_HEADERS__
+        for (size_t i = 0; i < size; ++i) {
+            if (lhs[i] != rhs[i]) return int(lhs[i]) - int(rhs[i]);
+        }
+        return 0;
+#else
+        return memcmp(lhs, rhs, size);
+#endif
+    }
+
+    inline void mem_copy(uint8_t* dst, const uint8_t* src, size_t size) {
+#ifdef __EM_FREESTANDING_HEADERS__
+        for (size_t i = 0; i < size; ++i) dst[i] = src[i];
+#else
+        memcpy(dst, src, size);
+#endif
+    }
+
+    inline void mem_set(uint8_t* dst, uint8_t value, size_t size) {
+#ifdef __EM_FREESTANDING_HEADERS__
+        for (size_t i = 0; i < size; ++i) dst[i] = value;
+#else
+        memset(dst, value, size);
+#endif
+    }
 
     using f32 = float;
 
@@ -110,7 +139,7 @@ namespace em {
         constexpr bool operator!=(std::nullptr_t) const {
             return $start != null;
         }
-        frame_t<T> $frame(i16 beg, u16 len = 0) {
+        frame_t<T> $frame(i16 beg = 0, u16 len = 0) const {
             return create($start, $len, beg, len);
         }
         struct Iterator {
@@ -195,7 +224,7 @@ namespace em {
         T $$[N ? N : 1];
         static constexpr u16 $len = N;
         inline const T &operator[](u16 index) const { return $$[index]; }
-        const frame_t<T> $frame(i16 beg, u16 len = 0) const {
+        const frame_t<T> $frame(i16 beg = 0, u16 len = 0) const {
             return frame_t<T>::create((T *)$$, $len, beg, len);
         }
         operator frame_t<T>() const { return $frame(0, 0); }
@@ -222,7 +251,7 @@ namespace em {
         static constexpr u16 $len = N;
         inline T &operator[](u16 index) { return $$[index]; }
         inline const T &operator[](u16 index) const { return $$[index]; }
-        frame_t<T> $frame(i16 beg, u16 len = 0) {
+        frame_t<T> $frame(i16 beg = 0, u16 len = 0) {
             return frame_t<T>::create($$, $len, beg, len);
         }
         operator frame_t<T>() { return $frame(0, 0); }
@@ -249,15 +278,19 @@ namespace em {
         static constexpr u16 $len = N;
         inline T &operator[](u16 index) { return $$[index]; }
         inline const T &operator[](u16 index) const { return $$[index]; }
-        frame_t<T> $frame(i16 beg, u16 len = 0) {
-            return frame_t<T>::create($$, $len, beg, len);
+        frame_t<T> $frame(i16 beg = 0, u16 len = 0) const {
+            return frame_t<T>::create((T *)$$, $len, beg, len);
         }
         operator arg_t() const { return (arg_t)(&$$[0]); }
-        operator frame_t<T>() { return $frame(0, 0); }
-        operator index_t<T>() { return index_t<T>(&$$[0]); }
+        operator frame_t<T>() const { return $frame(0, 0); }
+        operator index_t<T>() const { return index_t<T>((T *)&$$[0]); }
         operator opaq_t() const { return (opaq_t)(&$$[0]); }
         ptr_t<T> $ptr() { return ptr_t<T>(&$$[0]); }
-        static vec_t $make() { return vec_t(); }
+        ptr_t<T> $ptr() const { return ptr_t<T>((T *)&$$[0]); }
+        static vec_t $make() {
+            vec_t v;
+            return v;
+        }
     };
 
     struct text_t {

@@ -3,6 +3,7 @@ export const $U = $declare('MODULE', RtcI)
 
 import * as $R from '@nordic.distro.nrf52/REGS.em'
 
+import * as GlobalInterrupts from '@em.arch.arm/GlobalInterrupts.em'
 import * as IntrVec from '@em.arch.arm/IntrVec.em'
 import * as RtcI from '@em.hal/RtcI.em'
 import * as T from '@em.utils/TimeTypes.em'
@@ -17,6 +18,8 @@ export namespace em$meta {
 
 //>> ---- em$targ ---- <<//
 
+const AUX_MIN_LEAD_TICKS = 3
+const COUNTER_MASK = 0x00ffffff
 const SUBS_Cnt = 15  // 32kHz 
 const SUBS_Msk = (1 << SUBS_Cnt) - 1
 
@@ -51,9 +54,19 @@ export function enable(thresh: T.RtcThresh, handler: Handler) {
 }
 
 export function enableAux(thresh: T.RtcThresh, handler: Handler) {
+    const key = GlobalInterrupts.disable()
+    $R.RTC0.INTENCLR.$$ = $R.RTC_INTENCLR_COMPARE1_Msk
+    $R.RTC0.EVENTS_COMPARE[1].$$ = 0
+    const counter: u32 = $R.RTC0.COUNTER.$$
+    let deadline: u32 = thresh & COUNTER_MASK
+    const lead: u32 = (deadline - counter) & COUNTER_MASK
+    if (lead < AUX_MIN_LEAD_TICKS || lead >= 0x00800000) {
+        deadline = (counter + AUX_MIN_LEAD_TICKS) & COUNTER_MASK
+    }
     cur_hlr_aux = handler
-    $R.RTC0.CC[1].$$ = thresh
+    $R.RTC0.CC[1].$$ = deadline
     $R.RTC0.INTENSET.$$ = $R.RTC_INTENSET_COMPARE1_Msk
+    GlobalInterrupts.restore(key)
 }
 
 export function enableAuxUsecs(usecs: u32, handler: Handler) {

@@ -1,15 +1,17 @@
 name: Build Qualification
 
-# Manual only while provisioning and qualification are being validated.
-# GitHub requires the workflow definition on the default branch.
+# Qualify every push to main; manual dispatch supports other revisions.
 on:
+  push:
+    branches:
+      - main
   workflow_dispatch:
     inputs:
       ref:
         description: 'EM•porium branch, tag or commit to qualify'
         type: string
         required: true
-        default: RC-26.12
+        default: main
       full:
         description: 'Run exhaustive matrix rather than optimized matrix'
         type: boolean
@@ -44,7 +46,7 @@ jobs:
       - name: Check out selected revision
         uses: actions/checkout@v6
         with:
-          ref: ${{ inputs.ref }}
+          ref: ${{ inputs.ref || github.sha }}
           persist-credentials: false
 
       - name: Install Node.js

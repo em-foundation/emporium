@@ -1,112 +1,57 @@
-
-Discarded input sections
-
- .text          0x00000000        0x0 .out/main.obj
- .text._ZN2em4textEPKct
-                0x00000000        0x6 .out/main.obj
- .text.__is_warm
-                0x00000000        0x4 .out/main.obj
- .bss._ZN2em4nullE
-                0x00000000        0x4 .out/main.obj
- .bss._ZN2em5$nullE
-                0x00000000        0x4 .out/main.obj
-
-Memory Configuration
-
-Name             Origin             Length             Attributes
-DMEM             0x2003c000         0x00004000
-IMEM             0x00000000         0x00008000
-*default*        0x00000000         0xffffffff
-
-Linker script and memory map
-
-                0x00000000                        __boot_flag__ = 0x0
-
-.intvec         0x00000000      0x478
- *(.intvec)
- .intvec        0x00000000      0x478 .out/main.obj
-                0x00000000                __vector_table
-
-.text           0x00000478      0x178
- *(.start)
- .start         0x00000478       0x6c .out/main.obj
-                0x00000478                em__start
- *(.text .text.*)
- .text.DEFAULT_isr$$
-                0x000004e4       0x16 .out/main.obj
-                0x000004e4                DEFAULT_isr$$
- *fill*         0x000004fa        0x2 
- .text.main     0x000004fc       0xe0 .out/main.obj
-                0x000004fc                main
- .text._ZL8em__donev
-                0x000005dc       0x12 .out/main.obj
-                0x000005f0                        . = ALIGN (., 0x4)
- *fill*         0x000005ee        0x2 
-
-.glue_7         0x000005f0        0x0
- .glue_7        0x000005f0        0x0 linker stubs
-
-.glue_7t        0x000005f0        0x0
- .glue_7t       0x000005f0        0x0 linker stubs
-
-.vfp11_veneer   0x000005f0        0x0
- .vfp11_veneer  0x000005f0        0x0 linker stubs
-
-.v4_bx          0x000005f0        0x0
- .v4_bx         0x000005f0        0x0 linker stubs
-
-.iplt           0x000005f0        0x0
- .iplt          0x000005f0        0x0 .out/main.obj
-
-.rel.dyn        0x000005f0        0x0
- .rel.iplt      0x000005f0        0x0 .out/main.obj
-
-.ARM.exidx
-
-.const          0x000005f0        0x0
- *(.rodata .rodata.* .constdata .constdata.*)
-                0x000005f0                        . = ALIGN (., 0x4)
-                0x000005f0                        __data_load_start__ = ALIGN (., 0x4)
-
-.data           0x2003c000        0x0 load address 0x000005f0
- *(.data .data.* .sdata .sdata.*)
-                0x2003c000                        . = ALIGN (., 0x4)
-
-.igot.plt       0x2003c000        0x0
- .igot.plt      0x2003c000        0x0 .out/main.obj
-
-.bss            0x2003c000        0x0
- *(.bss .bss.*)
- *(.sbss .sbss.*)
-                0x2003c000                        . = ALIGN (., 0x4)
-                0x2003c000                        __bss_addr__ = ADDR (.bss)
-                0x00000000                        __bss_size__ = (SIZEOF (.bss) / 0x4)
-                0x00000478                        __code_addr__ = ADDR (.text)
-                0x2003c000                        __data_addr__ = ADDR (.data)
-                0x000005f0                        __data_load__ = LOADADDR (.data)
-                0x00000000                        __data_size__ = (SIZEOF (.data) / 0x4)
-                0xffffffff                        __code_load__ = 0xffffffffffffffff
-                0xffffffff                        __code_size__ = 0xffffffffffffffff
-                0x2003c000                        __heap_addr__ = (ADDR (.bss) + SIZEOF (.bss))
-                0x2003c000                        __global_pointer__ = (__data_addr__ + ((__bss_size__ + __data_size__) / 0x2))
-                0x2003c000                        __global_pointer$ = __global_pointer__
-                0x20040000                        __stack_top__ = 0x20040000
-LOAD .out/main.obj
-LOAD C:/Users/bob/work/emporium/tools/segger-arm/lib/libc_v8mml_fpv5_sp_d16_hard_t_le_eabi_balanced.a
-LOAD C:/Users/bob/work/emporium/tools/segger-arm/lib/strops_v8mml_fpv5_sp_d16_hard_t_le_eabi_balanced.a
-OUTPUT(.out/main.out elf32-littlearm)
-LOAD linker stubs
-
-.comment        0x00000000       0x3d
- .comment       0x00000000       0x3d .out/main.obj
-                                 0x3e (size before relaxing)
-
-.note.GNU-stack
-                0x00000000        0x0
- .note.GNU-stack
-                0x00000000        0x0 .out/main.obj
-
-.ARM.attributes
-                0x00000000       0x44
- .ARM.attributes
-                0x00000000       0x4c .out/main.obj
+     VMA      LMA     Size Align Out     In      Symbol
+       0        0        0     1 __boot_flag__ = 0
+       0        0      478     4 .intvec
+       0        0      478     4         .out/main.obj:(.intvec)
+       0        0      478     1                 __vector_table
+     478      478      184     4 .text
+     478      478       6c     4         .out/main.obj:(.start)
+     478      478        0     1                 $t
+     479      479       6c     1                 em__start
+     4cc      4cc        0     1                 $d
+     4e4      4e4       16     2         .out/main.obj:(.text.DEFAULT_isr$$)
+     4e4      4e4        0     1                 $t
+     4e5      4e5       16     1                 DEFAULT_isr$$
+     4fc      4fc       14     4         .out/main.obj:(.text.main)
+     4fc      4fc        0     1                 $t
+     4fd      4fd       14     1                 main
+     508      508        0     1                 $d
+     510      510       d8     4         .out/main.obj:(.text._ZN30nordic_distro_nrf54_VprLaunchPL6em$runEv)
+     510      510        0     1                 $t
+     511      511       d8     1                 nordic_distro_nrf54_VprLaunchP::em$run()
+     5cc      5cc        0     1                 $d
+     5e8      5e8       12     2         .out/main.obj:(.text._ZL8em__donev)
+     5e8      5e8        0     1                 $t
+     5e9      5e9       12     1                 em__done()
+     5fa      5fa        2     1         . = ALIGN(., 4)
+     5fc      5fc       10     4 .ARM.exidx
+     5fc      5fc       10     4         <internal>:(.ARM.exidx)
+     60c      60c        0     1 .const
+     60c      60c        0     1         . = ALIGN(., 4)
+     60c      60c        0     1 __data_load_start__ = ALIGN(., 4)
+2003c000 2003c000        0     1 .data
+2003c000 2003c000        0     1         . = ALIGN(., 4)
+2003c000 2003c000        0     1 .bss
+2003c000 2003c000        0     1         . = ALIGN(., 4)
+2003c000 2003c000        0     1 __bss_addr__ = ADDR(.bss)
+2003c000 2003c000        0     1 __bss_size__ = SIZEOF(.bss) / 4
+2003c000 2003c000        0     1 __code_addr__ = ADDR(.text)
+2003c000 2003c000        0     1 __code_copy_addr__ = __code_addr__
+2003c000 2003c000        0     1 __data_addr__ = ADDR(.data)
+2003c000 2003c000        0     1 __data_load__ = LOADADDR(.data)
+2003c000 2003c000        0     1 __data_size__ = SIZEOF(.data) / 4
+2003c000 2003c000        0     1 __code_load__ = ~0
+2003c000 2003c000        0     1 __code_size__ = ~0
+2003c000 2003c000        0     1 __heap_addr__ = ADDR(.bss) + SIZEOF(.bss)
+2003c000 2003c000        0     1 __global_pointer__ = __data_addr__ + ((__bss_size__ + __data_size__)) / 2
+2003c000 2003c000        0     1 __global_pointer$ = __global_pointer__
+2003c000 2003c000        0     1 __stack_top__ = 0x20040000
+       0        0       c9     1 .comment
+       0        0       c9     1         <internal>:(.comment)
+       0        0       4c     1 .ARM.attributes
+       0        0       4c     1         .out/main.obj:(.ARM.attributes)
+       0        0      1f0     4 .symtab
+       0        0      1f0     4         <internal>:(.symtab)
+       0        0       5f     1 .shstrtab
+       0        0       5f     1         <internal>:(.shstrtab)
+       0        0      16e     1 .strtab
+       0        0      16e     1         <internal>:(.strtab)

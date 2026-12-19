@@ -3,8 +3,8 @@ import * as Path from 'path'
 import { sprintf } from 'sprintf-js'
 import * as Yaml from 'js-yaml'
 
-const PATH = 'workspace/.emscript/props.json'
-const PROPS = Fs.existsSync(PATH)
+const PATH = Path.resolve('workspace/.emscript/props.json')
+let PROPS = Fs.existsSync(PATH)
     ? JSON.parse(String(Fs.readFileSync(PATH)))
     : {}
 
@@ -186,7 +186,7 @@ namespace em {
 
     export interface frame_t<T> extends index_t<T> {
         $len: u16
-        $frame(beg: i16, len: u16): frame_t<T>
+        $frame(beg?: i16, len?: u16): frame_t<T>
         [Symbol.iterator](): Iterator<ptr_t<T>>
     }
 
@@ -233,8 +233,8 @@ namespace em {
                 },
             }
         }
-        $frame(beg: i16, len: u16 = 0): frame_t<T> {
-            return frame$create<T>(this.items, this.$start, beg, len)
+        $frame(beg: i16 = 0, len: u16 = 0): frame_t<T> {
+            return frame$create<T>(this.items, this.$start, this.$len, beg, len)
         }
     }
 
@@ -245,12 +245,13 @@ namespace em {
     function frame$create<T>(
         arr: T[],
         start: u16,
+        dim: u16,
         beg: i16,
         len: u16
     ): frame_t<T> {
-        start = beg < 0 ? arr.length + beg : start + beg
-        len = len == 0 ? arr.length - start : len
-        return new em$frame<T>(arr, start, len)
+        const idx = beg < 0 ? dim + beg : beg
+        len = len == 0 ? dim - idx : len
+        return new em$frame<T>(arr, start + idx, len)
     }
 
     // #endregion
@@ -376,7 +377,7 @@ namespace em {
             this.idx += 1
         }
         $frame(len: u16) {
-            return frame$create<T>(this.arr, 0, this.idx, len)
+            return frame$create<T>(this.arr, this.idx, len, 0, len)
         }
     }
 
@@ -440,6 +441,7 @@ namespace em {
     // #region
 
     const typeDefaults: ReadonlyMap<string, any> = new Map<string, any>([
+        ['string', ''],
         ['bool_t', false],
         ['cb_t', $cb(null)],
         ['i8', 0],
@@ -629,8 +631,8 @@ namespace em {
             this.elems.push(e)
             return new em$oref<T>(this.elems, this.elems.length - 1, this.cname)
         }
-        $frame(beg: i16, len: u16 = 0) {
-            return frame$create<T>(this.elems, 0, beg, len)
+        $frame(beg: i16 = 0, len: u16 = 0) {
+            return frame$create<T>(this.elems, 0, this.$len, beg, len)
         }
         $null(): ref_t<T> {
             return new em$oref<T>(this.elems, -1, this.cname)
@@ -801,17 +803,31 @@ namespace em {
     const __UTILS__ = null
     // #region
 
+    export function a$(sa: TemplateStringsArray): any {
+        return 0
+    }
+
     export function e$(sa: TemplateStringsArray): any {
         return 0
     }
 
-    export function $property<T>(name: string, defval: T): T {
+    function getProperty<T>(name: string, defval: T): T {
         const val = PROPS[name]
         if (val === undefined) return defval
         if (typeof defval === 'boolean') return Boolean(val) as T
         if (typeof defval === 'number') return Number(val) as T
         return val
     }
+
+    export const $property = new Proxy(getProperty, {
+        set(_getter, name, value) {
+            if (typeof name !== 'string') return false
+            const props = { ...PROPS, [name]: value }
+            Fs.writeFileSync(PATH, JSON.stringify(props, undefined, 4))
+            PROPS = props
+            return true
+        },
+    }) as typeof getProperty & { [name: string]: unknown }
 
     export function $range(stop: number): Iterable<number>
     export function $range(start: number, stop: number, step?: number): Iterable<number>
@@ -1019,8 +1035,8 @@ namespace em {
                 },
             }
         }
-        $frame(beg: i16, len: u16 = 0) {
-            return frame$create<T>(this.items, 0, beg, len)
+        $frame(beg: i16 = 0, len: u16 = 0) {
+            return frame$create<T>(this.items, 0, this.$len, beg, len)
         }
         $ptr(): ptr_t<T> {
             return new em$ptr<T>(this.items)
@@ -1096,6 +1112,7 @@ declare global {
     const fail: typeof em.fail
     const halt: typeof em.halt
     const printf: typeof em.printf
+    const a$: typeof em.a$
     const c$: typeof em.c$
     const e$: typeof em.e$
     const t$: typeof em.t$
@@ -1136,6 +1153,7 @@ Object.assign(globalThis, {
     fail: em.fail,
     halt: em.halt,
     printf: em.printf,
+    a$: em.a$,
     c$: em.c$,
     e$: em.e$,
     t$: em.t$,

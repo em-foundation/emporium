@@ -2,11 +2,15 @@
 .extensions/
 .history/
 .screenshots/
+.debug/
+.emscope
 **/.junk/
 node_modules/
 /tools/
 .vscode/settings.json
+*.jls
 tours.zip
+tours/.screens
 tsconfig.json
 wokwi.vcd
 workspace/.emscript
