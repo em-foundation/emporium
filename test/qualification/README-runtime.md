@@ -1,9 +1,8 @@
-# RP2040 runtime qualification (v1 pilot)
+# RP2040 runtime qualification (v1)
 
-Install the contents of this bundle into `test/qualification/` in the existing
-Emporium repository. No existing qualification scripts need to be replaced.
-Requires Node.js, Git, an already provisioned Emporium checkout and Wokwi CLI
-v0.29.1 (pilot version; other versions are not yet validated). Set
+The runtime qualification utilities are included in `test/qualification/`.
+Local execution requires Node.js, Git, an already provisioned EM•porium
+checkout and Wokwi CLI v0.29.1 (validated version). Set
 `WOKWI_CLI_TOKEN` in the environment, never in source files or command arguments.
 
 Start from the repository root:
@@ -11,14 +10,14 @@ Start from the repository root:
 ```sh
 node test/qualification/test-runtime.cjs test/qualification/runtime-fixtures
 node test/qualification/test-runtime-mock.cjs
-node test/qualification/qualify-runtime.cjs --list
-node test/qualification/qualify-runtime.cjs --case HelloP
+npm run qualify-runtime -- --list
+npm run qualify-runtime -- --case HelloP
 ```
 
-Once the real HelloP pilot succeeds, run all cases:
+Run all cases:
 
 ```sh
-node test/qualification/qualify-runtime.cjs
+npm run qualify-runtime
 ```
 
 The script also supports repeated `--case ID` options, `--wokwi-cli PATH`,
@@ -37,7 +36,7 @@ node test/qualification/qualify-runtime.cjs --fixtures test/qualification/runtim
   `rpi.2040://flash-llvm`. Discover inventory with the existing discovery
   script and flag unclassified programs; this does not claim arbitrary setup
   or platform coverage.
-* 16 console-verifiable programs (8 observed and 8 completion-only proposals)
+* 16 console-verifiable programs (8 with program-specific output or framing checks and 8 completion-only checks)
   plus one button scenario, for 17 executions. Three standalone button
   examples are reported SKIP (GPIO observation not yet implemented).
 * Require start markers, program-specific text/binary data, and EOT for
@@ -87,7 +86,37 @@ script exercises malformed and altered captures, binary payloads containing
 control bytes, count and checksum failures, and synthetic EOT-only cases. The
 mock integration script exercises end-to-end orchestration without real
 EmScript or Wokwi; it creates and removes a disposable Git checkout.
-The first real execution must be performed in the user's provisioned checkout.
-The eight completion-only programs and full combined run remain unvalidated
-on the real simulator. This package does not modify package.json or GitHub
-workflows; add an npm entry only after the local pilot has been reviewed.
+Local validation covered all executable cases (the initial full run had one
+wall-timeout case, which passed after a timeout allowance correction and
+individual rerun). GitHub-hosted full run
+[50541531319](https://github.com/em-foundation/emporium/actions/runs/50541531319)
+then passed all 17 executions, with 0 failures, 0 errors and 3 intentional
+skips, at implementation commit `19cce25`. The runtime step took about
+13 minutes 14 seconds. Timing was recorded but not enforced. The complete
+[run evidence](https://github.com/em-foundation/emporium/actions/runs/50541531319/artifacts/17331633283)
+was uploaded (30-day retention). This validates the configured simulator
+checks, not arbitrary setups or physical hardware.
+
+## GitHub Actions
+
+The separate `RP2040 Runtime Qualification` workflow (`.github/workflows/qualify-runtime.yml`)
+runs the full runtime matrix on every push to `main`, checking out the exact
+pushed commit. It uses a separate hosted runner from Build Qualification,
+so these two workflows can run concurrently. Within each checkout, builds and
+simulations remain sequential. Rapid successive pushes may start overlapping
+runtime jobs on isolated runners; monitor Wokwi usage and service limits.
+
+To run manually, select **Actions → RP2040 Runtime Qualification → Run workflow**.
+Use the workflow from `main`, select a trusted target ref (default `main`),
+and leave case and timing tolerance blank for the full matrix with timing
+measurement only. To spot-check, enter a case ID such as `HelloP`.
+Manual target refs are intentionally restricted to the workflow's trusted
+branch allowlist; revise it when adding or retiring development branches.
+
+Configure the repository Actions secret `WOKWI_CLI_TOKEN` before running.
+The workflow uses the proven selective build-only dependency provisioning
+(no hardware-loading installers), installs the pinned Wokwi CLI, runs the
+offline tests, executes runtime qualification, publishes a Markdown job summary
+and uploads the timestamped runtime evidence (including failed runs when
+available). Artifacts are retained for 30 days. No automated runtime baseline
+promotion or timing gate is implied by a successful run.
