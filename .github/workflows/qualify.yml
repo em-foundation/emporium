@@ -62,9 +62,12 @@ jobs:
           test -f test/qualification/.gitignore
           git check-ignore -q test/qualification/results/probe
 
-      - name: Provision EM•porium
-        # Headless equivalent of launch.js's npm provisioning; verify on fresh runner.
-        run: npm ci --foreground-scripts
+      - name: Provision EM•porium (build tools only)
+        # Build qualification does not load hardware; deliberately omit the
+        # interactive J-Link installer and other hardware-loading scripts.
+        run: |
+          npm ci --ignore-scripts
+          npm rebuild gcc-arm gcc-riscv llvm srecord --foreground-scripts
 
       - name: Verify provisioned environment
         run: |
