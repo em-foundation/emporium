@@ -2,8 +2,10 @@ import '@$$emscript'
 export const $U = $declare('COMPOSITE')
 
 import * as AlarmMgr from '@em.utils/AlarmMgr.em'
+import * as AppButEdge from '@silabs.mcu.efr32x/AppButEdge.em'
 import * as BoardController from '@em.utils/BoardController.em'
 import * as BusyWait from '@em.utils/BusyWait.em'
+import * as ButtonT from '@em.utils/ButtonT.em'
 import * as Common from '@em.mcu/Common.em'
 import * as Console from '@em.lang/Console.em'
 import * as ConsoleUart from '@silabs.mcu.efr32x/ConsoleUart0.em'
@@ -19,8 +21,9 @@ import * as Rtc from '@silabs.mcu.efr32x/Rtc.em'
 import * as Uptimer from '@em.utils/UptimerRtc.em'
 import * as UsCounter from '@em.arch.arm/UsCounterSystick.em'
 
-export { OneShot }
+export { AppButEdge, OneShot }
 
+export const AppBut = $clone(ButtonT)
 export const AppButPin = $clone(GpioT)
 export const AppLed = $clone(LedT)
 export const AppLedPin = $clone(GpioT)
@@ -52,6 +55,8 @@ export function em$configure(): void {
     $using(BoardController)
     $using(Console)
     AlarmMgr.Rtc.$$dlg = Rtc
+    AppBut.Edge.$$dlg = AppButEdge
+    AppButEdge.Pin.$$dlg = AppButPin
     AppButPin.pin_num.$$val = brd.pins.appBut
     AppLed.Pin.$$dlg = AppLedPin
     AppLed.active_low.$$val = brd.activeLowLeds

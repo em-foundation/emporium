@@ -2,6 +2,17 @@ Device NRF9151_XXCA
 SelectInterface SWD
 Speed 4000
 Reset
+// Application startup powers down RAM banks 0 and 2-7. Restore their System ON power for programming.
+// VMC secure POWERSET starts at 0x5003A604 with a 0x10-byte stride. Leave retention bits alone.
+W4 0x5003A604 0x0000000F
+W4 0x5003A624 0x0000000F
+W4 0x5003A634 0x0000000F
+W4 0x5003A644 0x0000000F
+W4 0x5003A654 0x0000000F
+W4 0x5003A664 0x0000000F
+W4 0x5003A674 0x0000000F
+// Read POWER before the flash algorithm uses the restored SRAM.
+Mem32 0x5003A670 1
 Erase
 LoadFile .out/merged.hex
 Reset
