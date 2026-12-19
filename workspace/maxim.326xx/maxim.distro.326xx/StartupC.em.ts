@@ -2,7 +2,7 @@ import '@$$emscript'
 export const $U = $declare('COMPOSITE')
 
 export function em$generate() {
-    let out = $outfile('adi.distro.max326xx/startup.cpp')
+    let out = $outfile('maxim.distro.326xx/startup.cpp')
     out.addFrag(`
         |-> #include <stdbool.h>
         |-> #include <stdint.h>

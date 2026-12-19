@@ -14,6 +14,7 @@ import * as EdgeT from '@maxim.mcu.326xx/EdgeT.em'
 import * as GlobalInterrupts from '@em.arch.arm/GlobalInterrupts.em'
 import * as GpioT from '@maxim.mcu.326xx/GpioT.em'
 import * as Idle from '@maxim.mcu.326xx/Idle.em'
+import * as IntrVec from '@em.arch.arm/IntrVec.em'
 import * as LedT from '@em.utils/LedT.em'
 import * as Mcu from '@maxim.mcu.326xx/Mcu.em'
 import * as OneShot from '@maxim.mcu.326xx/OneShotTmr0.em'
@@ -38,8 +39,6 @@ export const DbgD = $clone(GpioT)
 export const SysLed = $clone(LedT)
 export const SysLedPin = $clone(GpioT)
 
-type OscSrc = 'IPO' | 'ERDO'
-
 export const DEFAULTS = {
     /** setting applies to {app,com,sys}Led pins */ activeLowLeds: false,
     /** SYS_OSC source */ sysOscSrc: <SysOsc.em$meta.Src>'IPO',
@@ -60,6 +59,7 @@ export function em$configure(): void {
     if ($isbare()) return
     const brd = $board(DEFAULTS)
     const ConsoleUart = brd.useLpUart ? ConsoleUart3 : ConsoleUart0
+    const useErfo = brd.sysOscSrc === 'ERFO'
     $using(BoardController)
     $using(Console)
     AlarmMgr.Rtc.$$dlg = Rtc
@@ -77,6 +77,7 @@ export function em$configure(): void {
     Common.ConsoleUart.$$dlg = ConsoleUart
     Common.GlobalInterrupts.$$dlg = GlobalInterrupts
     Common.Idle.$$dlg = Idle
+    Common.Irq.$$dlg = IntrVec
     Common.Mcu.$$dlg = Mcu
     Common.Uptimer.$$dlg = Uptimer
     Common.UsCounter.$$dlg = UsCounter
@@ -93,7 +94,7 @@ export function em$configure(): void {
     SysLed.Pin.$$dlg = SysLedPin
     SysLed.active_low.$$val = brd.activeLowLeds
     SysLedPin.pin_num.$$val = brd.pins.sysLed
-    SysOsc.use_ERFO.$$val = brd.sysOscSrc == 'ERFO'
+    SysOsc.use_ERFO.$$val = useErfo
     Uptimer.Rtc.$$dlg = Rtc
-    UsCounter.MHZ_P.$$val = brd.sysOscSrc == 'ERFO' ? 32 : 60
+    UsCounter.MHZ_P.$$val = useErfo ? 32 : 60
 }
