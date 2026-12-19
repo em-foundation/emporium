@@ -1,0 +1,128 @@
+name: RP2040 Runtime Qualification
+
+# Manual-only until hosted simulator qualification has been validated.
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Trusted EM•porium branch to qualify'
+        type: choice
+        options:
+          - test/runtime-qualification
+          - main
+        default: test/runtime-qualification
+        required: true
+      case:
+        description: 'Single runtime case (blank = all 17 executions)'
+        type: string
+        required: false
+        default: ''
+      timing_pct:
+        description: 'Optional timing tolerance percent (blank = record only)'
+        type: string
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+# Avoid overlapping hosted simulations while we validate service usage.
+concurrency:
+  group: emporium-rp2040-runtime-qualification
+  cancel-in-progress: false
+
+jobs:
+  qualify-runtime:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check out selected revision
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+
+      - name: Install Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: '24.20.0'
+          package-manager-cache: false
+
+      - name: Verify runtime entry point
+        run: |
+          git log -1 --oneline
+          node --version
+          npm --version
+          test -f test/qualification/qualify-runtime.cjs
+          test -f test/qualification/test-runtime.cjs
+          test -f test/qualification/test-runtime-mock.cjs
+          git check-ignore -q test/qualification/results/probe
+          npm run qualify-runtime -- --list
+
+      - name: Run offline runtime tests
+        run: |
+          node test/qualification/test-runtime.cjs test/qualification/runtime-fixtures
+          node test/qualification/test-runtime-mock.cjs
+
+      - name: Provision EM•porium (build tools only)
+        # Reuse the proven build-only provisioning; no J-Link/hardware installers.
+        run: |
+          npm ci --ignore-scripts
+          npm rebuild gcc-arm gcc-riscv llvm srecord --foreground-scripts
+          ./node_modules/.bin/emscript --version
+          git diff --exit-code
+
+      - name: Install Wokwi CLI v0.29.1
+        # Pin the same release as the local pilot; do not use latest.
+        run: |
+          mkdir -p "$RUNNER_TEMP/wokwi-bin"
+          curl --fail --location --retry 3 --connect-timeout 30 --max-time 180 \
+            https://github.com/wokwi/wokwi-cli/releases/download/v0.29.1/wokwi-cli-linuxstatic-x64 \
+            -o "$RUNNER_TEMP/wokwi-bin/wokwi-cli"
+          chmod +x "$RUNNER_TEMP/wokwi-bin/wokwi-cli"
+          version=$("$RUNNER_TEMP/wokwi-bin/wokwi-cli" --version)
+          printf '%s\n' "$version"
+          grep -Eq '(^|[^0-9])0\.29\.1([^0-9]|$)' <<< "$version"
+          echo "$RUNNER_TEMP/wokwi-bin" >> "$GITHUB_PATH"
+
+      - name: Run runtime qualification
+        env:
+          WOKWI_CLI_TOKEN: ${{ secrets.WOKWI_CLI_TOKEN }}
+          CASE_ID: ${{ inputs.case }}
+          TIMING_PCT: ${{ inputs.timing_pct }}
+        run: |
+          if [[ -z "$WOKWI_CLI_TOKEN" ]]; then
+            echo '::error::Configure the WOKWI_CLI_TOKEN repository Actions secret.'
+            exit 2
+          fi
+          args=()
+          if [[ -n "$CASE_ID" ]]; then args+=(--case "$CASE_ID"); fi
+          if [[ -n "$TIMING_PCT" ]]; then args+=(--timing-pct "$TIMING_PCT"); fi
+          npm run qualify-runtime -- "${args[@]}"
+
+      - name: Publish runtime summary
+        if: always()
+        run: |
+          echo '## EM•porium RP2040 runtime qualification' >> "$GITHUB_STEP_SUMMARY"
+          if [[ -d test/qualification/results ]]; then
+            report=$(find test/qualification/results -name runtime-summary.md -type f -print -quit)
+            if [[ -n "$report" ]]; then
+              cat "$report" >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo 'No completed runtime summary; inspect the job log and partial artifacts.' >> "$GITHUB_STEP_SUMMARY"
+            fi
+          else
+            echo 'No runtime evidence directory was produced; inspect earlier job steps.' >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload runtime evidence
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: runtime-qualification-${{ github.run_id }}-${{ github.run_attempt }}
+          path: test/qualification/results/runtime-*/
+          if-no-files-found: warn
+          retention-days: 30
