@@ -1,0 +1,114 @@
+name: Build Qualification
+
+# Manual only while provisioning and qualification are being validated.
+# GitHub requires the workflow definition on the default branch.
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'EM•porium branch, tag or commit to qualify'
+        type: string
+        required: true
+        default: RC-26.12
+      full:
+        description: 'Run exhaustive matrix rather than optimized matrix'
+        type: boolean
+        default: false
+      board:
+        description: 'Optional exact board name (filtered pilot)'
+        type: string
+        required: false
+        default: ''
+      unit:
+        description: 'Optional workspace-relative program filename (filtered pilot)'
+        type: string
+        required: false
+        default: ''
+      setup:
+        description: 'Optional qualified setup name (filtered pilot)'
+        type: string
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  qualify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check out selected revision
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+
+      - name: Install Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: '24.20.0'
+          package-manager-cache: false
+
+      - name: Verify qualification entry point
+        run: |
+          git log -1 --oneline
+          node --version
+          npm --version
+          test -f test/qualification/qualify.cjs
+          test -f test/qualification/.gitignore
+          git check-ignore -q test/qualification/results/probe
+
+      - name: Provision EM•porium (build tools only)
+        # Build qualification does not load hardware; deliberately omit the
+        # interactive J-Link installer and other hardware-loading scripts.
+        run: |
+          npm ci --ignore-scripts
+          npm rebuild gcc-arm gcc-riscv llvm srecord --foreground-scripts
+
+      - name: Verify provisioned environment
+        run: |
+          ./node_modules/.bin/emscript --version
+          git status --short --branch
+          git diff --exit-code
+
+      - name: Run qualification
+        env:
+          FULL: ${{ inputs.full }}
+          BOARD: ${{ inputs.board }}
+          UNIT: ${{ inputs.unit }}
+          SETUP: ${{ inputs.setup }}
+        run: |
+          args=()
+          if [[ "$FULL" == true ]]; then args+=(--full); fi
+          if [[ -n "$BOARD" ]]; then args+=(--board "$BOARD"); fi
+          if [[ -n "$UNIT" ]]; then args+=(--unit "$UNIT"); fi
+          if [[ -n "$SETUP" ]]; then args+=(--setup "$SETUP"); fi
+          npm run qualify -- "${args[@]}"
+
+      - name: Publish qualification summary
+        if: always()
+        run: |
+          echo '## EM•porium build qualification' >> "$GITHUB_STEP_SUMMARY"
+          if [[ -d test/qualification/results ]]; then
+            report=$(find test/qualification/results -name comparison.md -type f -print -quit)
+            if [[ -n "$report" ]]; then
+              cat "$report" >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo 'No completed comparison; inspect the job log and partial artifacts.' >> "$GITHUB_STEP_SUMMARY"
+            fi
+          else
+            echo 'Qualification did not produce a results directory; inspect the job log.' >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload qualification evidence
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: qualification-${{ github.run_id }}-${{ github.run_attempt }}
+          path: test/qualification/results/
+          if-no-files-found: warn
+          retention-days: 30
