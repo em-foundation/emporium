@@ -28,6 +28,7 @@
     },
     "scripts": {
         "start": "node launch.js",
-        "qualify": "node test/qualification/qualify.cjs"
+        "qualify": "node test/qualification/qualify.cjs",
+        "qualify-runtime": "node test/qualification/qualify-runtime.cjs"
     }
 }
