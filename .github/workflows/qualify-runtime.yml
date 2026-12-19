@@ -1,16 +1,19 @@
 name: RP2040 Runtime Qualification
 
-# Manual-only until hosted simulator qualification has been validated.
+# Qualify every push to main; manual dispatch supports trusted development refs.
 on:
+  push:
+    branches:
+      - main
   workflow_dispatch:
     inputs:
       ref:
         description: 'Trusted EM•porium branch to qualify'
         type: choice
         options:
-          - test/runtime-qualification
           - main
-        default: test/runtime-qualification
+          - test/runtime-qualification
+        default: main
         required: true
       case:
         description: 'Single runtime case (blank = all 17 executions)'
@@ -26,11 +29,6 @@ on:
 permissions:
   contents: read
 
-# Avoid overlapping hosted simulations while we validate service usage.
-concurrency:
-  group: emporium-rp2040-runtime-qualification
-  cancel-in-progress: false
-
 jobs:
   qualify-runtime:
     runs-on: ubuntu-24.04
@@ -42,7 +40,7 @@ jobs:
       - name: Check out selected revision
         uses: actions/checkout@v6
         with:
-          ref: ${{ inputs.ref }}
+          ref: ${{ inputs.ref || github.sha }}
           persist-credentials: false
 
       - name: Install Node.js
