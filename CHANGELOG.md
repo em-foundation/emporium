@@ -8,14 +8,24 @@
 * Added supplied captures and PPK2 workflows
 * Added energy projections and EM•eralds comparisons
 * Generalized SleepyRunner with BusyWait, CoreMark, and Pause
+* Adopted LLVM as the default compiler for ARM and RISC-V targets, replacing the SEGGER compiler dependency
+* Added GCC as an alternative compiler, with automated cross-platform toolchain provisioning
+* Consolidated Nordic nRF54 support into a single multi-board, multi-MCU, multi-CPU distro
+* Added Nordic nRF54LM20B DK support
+* Added Silicon Labs EFR32xG22E Explorer Kit support
 * Added TI CC27xx distro support for CC2755P10
 * Improved CC23xx SRAM startup and Flash power settings
+* Improved EM•Builder Board and Setup selection
+* Added EMS-LAG for AI-assisted EM•Script development
 * Added Saleae Logic 2 guidance to CoreMark tour 102/08
 * Added tooling links and What's New to EM•Home
 * Removed generated tour screenshots from version control
-* EM•Script CLI pinned to 26.4.3
-* EM•Builder pinned to 26.4.2
+* Updated cross-platform J-Link installer provisioning
+* Requires Node.js 22.15.0 or later
+* EM•Script CLI pinned to 26.4.4
+* EM•Builder pinned to 26.4.4
 * EM•Scope pinned to 26.2.4
+* SEGGER J-Link pinned to 9.82.0-b
 * TI UniFlash pinned to 9.2.0-a
 
 ## release-26.10
