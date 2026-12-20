@@ -149,7 +149,7 @@ function main(argv) {
   }
   return boards.some(b => b.status === 'MISSING' || b.status === 'CONFLICT') ? 1 : 0;
 }
-module.exports = { serialKey, parseProperties, portRecord, validateConfig, resolveInventory };
+module.exports = { DEFAULT_CONFIG, SUPPORTED, serialKey, parseProperties, portRecord, validateConfig, resolveInventory, scan };
 if (require.main === module) {
   try { process.exitCode = main(process.argv.slice(2)); }
   catch (e) { console.error('ERROR: ' + e.message); process.exitCode = 2; }

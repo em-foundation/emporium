@@ -41,6 +41,33 @@ The local registration is outside Git, at
 `~/.config/emporium/hardware-boards.json` (override with `--config FILE`).
 Do not commit personal probe serial numbers or local hardware topology.
 
+### Interactive registration
+
+Plug in the new probe and run:
+
+```sh
+npm run discover-hardware
+npm run register-hardware
+```
+
+The registration command shows unregistered discovered probes, then asks you
+to select a probe, a supported target board compatible with its probe type,
+and the console interface. An optional physical probe model can be supplied.
+Review and confirm the registration before it writes the local JSON file.
+Enter on a numbered selection or answer No at confirmation to cancel.
+Repeat for any other new probe. The same commands also work directly as
+`test/qualification/discover-hardware.cjs` and
+`test/qualification/register-hardware.cjs`. Both support `--config FILE`
+to use an alternate registry.
+
+Registration preserves existing entries and refuses changed or ambiguous
+probe/console identities. No programming, reset or UART access is performed.
+It handles new probe registrations only; for changes to an existing probe's
+target or wiring, edit the corresponding entry manually. Unsupported target
+types must be added to the qualification tools before registration.
+
+### Registration format (manual editing)
+
 The target board, programming probe and serial interface are separate
 identities. Nordic DKs normally have an onboard J-Link probe. TI targets
 may use an external XDS110, such as an older LaunchPad acting as a probe

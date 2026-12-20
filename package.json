@@ -30,6 +30,8 @@
         "start": "node launch.js",
         "qualify": "node test/qualification/qualify.cjs",
         "qualify-runtime": "node test/qualification/qualify-runtime.cjs",
-        "qualify-hardware": "node test/qualification/qualify-hardware.cjs"
+        "qualify-hardware": "node test/qualification/qualify-hardware.cjs",
+        "discover-hardware": "node test/qualification/discover-hardware.cjs",
+        "register-hardware": "node test/qualification/register-hardware.cjs"
     }
 }
