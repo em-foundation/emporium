@@ -15,16 +15,11 @@ const LOADERS = Object.freeze({
   'nordic.nrf54://NRF54L15_DK': { type: 'jlink', distro: 'nordic.nrf54://nordic.distro.nrf54',
     file: '../nordic.nrf54/nordic.distro.nrf54/jlink-cmds',
     commands: ['Device nRF54L15_M33','SelectInterface SWD','Speed 4000','Halt','Erase',
-      'LoadFile .out/main.out.hex','Reset','Go','Exit'] },
+      'LoadFile .out/main.out.hex','RSetType 2','Reset','Go','Exit'] },
   'ti.cc23xx://LP_EM_CC2340R5': { type: 'xds110', distro: 'ti.cc23xx://ti.distro.cc23xx',
     file: '../ti.cc23xx/ti.distro.cc23xx/CC2340R5.ccxml' },
 });
 const BAUD = 115200;
-// Temporary board-specific exception: remove after issue #38 is resolved.
-const SOT_EXCEPTION_BOARD = 'nordic.nrf54://NRF54L15_DK';
-function allowMissingSot(board, strictSot = false) {
-  return board === SOT_EXCEPTION_BOARD && !strictSot;
-}
 // Conservative initial capture windows, measured AFTER the programming tool exits.
 // Capture also runs throughout loading, and never strips post-load bytes.
 const POLICY = Object.freeze({
@@ -102,9 +97,9 @@ function drain(fd, sink, max = LIMIT) {
   }
   return total;
 }
-function frame(raw, sot, allowMissing = false) {
+function frame(raw, sot) {
   const offset = raw.indexOf(sot);
-  if (offset < 0) return { offset, frame: allowMissing ? raw : null };
+  if (offset < 0) return { offset, frame: null };
   // Prior continuous programs may still print while J-Link starts. Preserve
   // the raw stream; only permit ASCII text/CR/LF before the fresh startup frame.
   const prefix = raw.subarray(0, offset);
@@ -112,25 +107,23 @@ function frame(raw, sot, allowMissing = false) {
     'Non-text bytes before startup frame (ambiguous or malformed capture)');
   return { offset, frame: raw.subarray(offset) };
 }
-function reportCount(buf, c, hasSot = true) {
+function reportCount(buf, c) {
   if (!buf) return 0;
-  const lines = buf.subarray(hasSot ? 15 : 0).toString('latin1').split('\r\n');
+  const lines = buf.subarray(15).toString('latin1').split('\r\n');
   lines.pop(); // incomplete last line never counts
   return lines.filter(l => c.kind === 'hello-timing' ?
     /^\d+T\d\d:\d\d:\d\d\.\d{3} hello world \d+$/.test(l) :
     /^\d+T\d\d:\d\d:\d\d\.\d{3} Print tick \{.*\}$/.test(l)).length;
 }
-// The shared verifier remains strict. For the known missing-SOT case only,
-// supply the prefix in memory; hashes and byte counts describe actual evidence.
-function analyzeCapture(c, raw, f, analyze, sot) {
-  check(f.frame !== null, 'Missing fresh SOT');
-  const sotObserved = f.offset >= 0;
-  const verified = analyze(c, sotObserved ? f.frame : Buffer.concat([sot, f.frame]));
+// Never synthesize a startup frame: only actual captured evidence is verified.
+function analyzeCapture(c, raw, f, analyze) {
+  check(f.offset >= 0 && f.frame !== null, 'Missing fresh SOT');
+  const verified = analyze(c, f.frame);
   return { ...verified, bytes: f.frame.length,
     sha256: crypto.createHash('sha256').update(f.frame).digest('hex'),
-    sotObserved, rawBytes: raw.length };
+    sotObserved: true, rawBytes: raw.length };
 }
-async function captureLoad(port, loader, cwd, dir, env, c, sot, beforeLoad, allowMissing = false) {
+async function captureLoad(port, loader, cwd, dir, env, c, sot, beforeLoad) {
   let fd, before, out, pending, captureError = null;
   let load = null, bytes = 0, discarded = 0;
   const postLoadCaptureMs = c.postLoadCaptureMs;
@@ -161,8 +154,8 @@ async function captureLoad(port, loader, cwd, dir, env, c, sot, beforeLoad, allo
       if (load && (load.exitCode !== 0 || load.error || load.signal)) { stopReason='load-failure'; break; }
       if (c.requiredReports && bytes !== changed) {
         changed=bytes;
-        const f=frame(fs.readFileSync(path.join(dir,'console.bin')),sot,allowMissing);
-        observedReports=reportCount(f.frame,c,f.offset>=0);
+        const f=frame(fs.readFileSync(path.join(dir,'console.bin')),sot);
+        observedReports=reportCount(f.frame,c);
         if (observedReports >= c.requiredReports && settled === null) settled=Date.now()+350;
         // Continuous programs must not terminate with EOT; let verifier diagnose.
         if (f.frame && f.frame.includes(4) && settled === null) settled=Date.now()+350;
@@ -172,14 +165,14 @@ async function captureLoad(port, loader, cwd, dir, env, c, sot, beforeLoad, allo
     }
     bytes += drain(fd, out, LIMIT - bytes);
     const raw=fs.readFileSync(path.join(dir,'console.bin'));
-    const f=frame(raw,sot,allowMissing);
+    const f=frame(raw,sot);
     if (f.frame !== null) {
       fs.writeFileSync(path.join(dir,'console-verified.bin'),f.frame);
       if (f.offset > 0) fs.writeFileSync(path.join(dir,'prior-stream.bin'),raw.subarray(0,f.offset));
     }
-    if (c.requiredReports) observedReports=reportCount(f.frame,c,f.offset>=0);
+    if (c.requiredReports) observedReports=reportCount(f.frame,c);
     return { load, bytes, discardedBeforeLoad: discarded, postLoadCaptureMs,
-      framingOffset:f.offset, sotObserved:f.offset>=0, missingSotAllowed:allowMissing, requiredReports:c.requiredReports||null,
+      framingOffset:f.offset, sotObserved:f.offset>=0, missingSotAllowed:false, requiredReports:c.requiredReports||null,
       observedReports:c.requiredReports?observedReports:null, stopReason };
   } finally {
     // If a capture error occurs while programming, wait for the bounded load to exit.
@@ -188,9 +181,9 @@ async function captureLoad(port, loader, cwd, dir, env, c, sot, beforeLoad, allo
   }
 }
 function args(argv) {
-  const o = { root: path.resolve(__dirname, '../..'), config: null, boards: [], all: false, confirm: false, strictSot: false, ids: [] };
+  const o = { root: path.resolve(__dirname, '../..'), config: null, boards: [], all: false, confirm: false, strictSot: true, ids: [] };
   if (argv.length === 1 && argv[0] === '--help') {
-    console.log('Usage: qualify-hardware.cjs [--all | --board all | --board NAME [--board NAME ...]] --confirm-flash [--case all | --case ID ...] [--config FILE] [--root REPO]\n--board all (or omit --board and --all): all registered boards currently FOUND. --all: all registered boards must be FOUND.\n--case all (or omit --case): all 16 cases per selected board. NRF54L15_DK missing SOT is a warning (issue #38); --strict-sot restores mandatory SOT on all boards. --list displays cases.');
+    console.log('Usage: qualify-hardware.cjs [--all | --board all | --board NAME [--board NAME ...]] --confirm-flash [--case all | --case ID ...] [--config FILE] [--root REPO]\n--board all (or omit --board and --all): all registered boards currently FOUND. --all: all registered boards must be FOUND.\n--case all (or omit --case): all 16 cases per selected board. Fresh SOT is mandatory for all boards; --strict-sot remains accepted for compatibility. --list displays cases.');
     return null;
   }
   if (argv.length === 1 && argv[0] === '--list') {
@@ -330,7 +323,7 @@ function summarize(results) {
   return Object.fromEntries(['PASS','FAIL','ERROR','SKIP','NOT_RUN'].map(k => [k, results.filter(r=>r.status===k).length]));
 }
 async function runCase(c, result, ctx) {
-  const { root, config, workspace, cli, board, env, dir, analyze, sot, checkpoint, strictSot } = ctx;
+  const { root, config, workspace, cli, board, env, dir, analyze, sot, checkpoint } = ctx;
   const { port, resolvedPort: actualPort, board: BOARD, setup: SETUP } = board;
   const DISTRO = LOADERS[BOARD].distro;
   const resultPath = path.join(dir, 'case-result.json');
@@ -377,7 +370,7 @@ async function runCase(c, result, ctx) {
       result.probeProvenance=preflight(root,config,board,loader,dir,env);
       saveCase();
       check(sha(hex)===result.image.hexSha256 && sha(elf)===result.image.elfSha256,'Image changed before load');
-    }, allowMissingSot(BOARD, strictSot));
+    });
     const load = result.capture.load;
     check(fs.realpathSync(port) === actualPort, 'Serial device changed or disconnected during capture');
     saveCase();
@@ -394,14 +387,11 @@ async function runCase(c, result, ctx) {
     }
     check(sha(hex) === result.image.hexSha256 && sha(elf) === result.image.elfSha256, 'Image changed during load');
     try {
-      const allowMissing=allowMissingSot(BOARD, strictSot);
-      check(result.capture.framingOffset >= 0 || allowMissing, 'Missing fresh SOT');
-      if (result.capture.framingOffset < 0) result.warnings=[{ code:'MISSING_SOT', issue:38,
-        message:'Missing fresh SOT; payload verification only, startup framing unverified' }];
+      check(result.capture.framingOffset >= 0, 'Missing fresh SOT');
       if (c.requiredReports) check(result.capture.observedReports === c.requiredReports,
         'Expected '+c.requiredReports+' complete reports, captured '+result.capture.observedReports);
       const raw=fs.readFileSync(path.join(dir,'console.bin'));
-      result.verification = analyzeCapture(c,raw,frame(raw,sot,allowMissing),analyze,sot);
+      result.verification = analyzeCapture(c,raw,frame(raw,sot),analyze);
       result.status = 'PASS'; delete result.reason; return 0;
     } catch (e) { result.status = 'FAIL'; result.reason = e.message; return 1; }
   } catch (e) {
@@ -467,7 +457,7 @@ async function main(argv) {
       console.log('Running '+b.board+' '+c.id+' via '+b.probeSerial);
       const cd=path.join(dir,b.board.split('://')[1]+'-'+b.probeSerial,c.id);fs.mkdirSync(cd,{recursive:true});
       result.startedAt=now();result.status='ERROR';result.reason='Incomplete';
-      await runCase(c,result,{root,config:o.config,workspace,cli,board:b,env,dir:cd,analyze,sot,checkpoint,strictSot:o.strictSot});
+      await runCase(c,result,{root,config:o.config,workspace,cli,board:b,env,dir:cd,analyze,sot,checkpoint});
       console.log(result.status+' '+b.board+' '+c.id+(result.reason?' | '+result.reason:'')+(result.warnings?.length?' | WARNING: '+result.warnings.map(w=>w.message).join('; '):''));
       if(result.status==='ERROR'||(result.capture&&result.capture.load.exitCode!==0)) stop=true;
     }
@@ -485,5 +475,5 @@ async function main(argv) {
 }
 if (require.main === module) main(process.argv.slice(2)).then(code=>{ process.exitCode=code; })
   .catch(e=>{ console.error('Hardware qualification error: '+e.message); process.exitCode=2; });
-module.exports={allowMissingSot,frame,reportCount,analyzeCapture,captureLoad,prepareLoader,preflight,args,selectCaseIds,boardSelectionMode,selectBoards,readProbeProvenance,readProgrammerVersion};
+module.exports={frame,reportCount,analyzeCapture,captureLoad,prepareLoader,preflight,args,selectCaseIds,boardSelectionMode,selectBoards,readProbeProvenance,readProgrammerVersion};
 

@@ -120,44 +120,74 @@ test('all-found board selection excludes missing, conflicted and unregistered pr
   assert.deepEqual(selectCaseIds(parse('--all','--case','HelloP')),['HelloP']);
 });
 
-const { allowMissingSot, frame, reportCount, analyzeCapture } = require('./qualify-hardware.cjs');
+const { frame, reportCount, analyzeCapture, prepareLoader } = require('./qualify-hardware.cjs');
 const { cases, SOT, analyze } = require('./qualify-runtime.cjs');
 const crypto = require('node:crypto');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
 const nrf54='nordic.nrf54://NRF54L15_DK';
 const hello=cases.find(c=>c.id==='HelloP');
-test('missing SOT exception applies only to nRF54L15 and strict mode disables it',()=>{
-  assert.equal(allowMissingSot(nrf54),true);
-  assert.equal(allowMissingSot(nrf54,true),false);
-  assert.equal(allowMissingSot('nordic.nrf52://NRF52_DK'),false);
-  assert.equal(allowMissingSot('ti.cc23xx://LP_EM_CC2340R5'),false);
-  assert.equal(args(['--board','NRF54L15_DK','--strict-sot','--confirm-flash']).strictSot,true);
-});
-test('nRF54 missing SOT preserves true bytes and hash, validates all payload',()=>{
-  const raw=Buffer.from('hello world\r\n\x04');
-  const f=frame(raw,SOT,true);
-  assert.equal(f.offset,-1);
-  assert.deepEqual(f.frame,raw);
-  const v=analyzeCapture(hello,raw,f,analyze,SOT);
-  assert.equal(v.sotObserved,false);
-  assert.equal(v.bytes,14);
-  assert.equal(v.sha256,crypto.createHash('sha256').update(raw).digest('hex'));
-  assert.throws(()=>analyzeCapture(hello,raw,frame(raw,SOT),analyze,SOT),/Missing fresh SOT/);
-  for(const bad of [Buffer.alloc(0),Buffer.from('bad\r\n\x04'),Buffer.from('hello world\r\n'),Buffer.concat([Buffer.from([0,3]),raw]),Buffer.concat([raw,raw])]){
-    assert.throws(()=>analyzeCapture(hello,bad,frame(bad,SOT,true),analyze,SOT));
+test('strict SOT is unconditional; old strict-sot switch is compatible',()=>{
+  for (const board of ['NRF54L15_DK','NRF52_DK','LP_EM_CC2340R5']){
+    assert.equal(args(['--board',board,'--confirm-flash']).strictSot,true);
+    assert.equal(args(['--board',board,'--strict-sot','--confirm-flash']).strictSot,true);
   }
+});
+test('missing SOT always fails; no virtual prefix even with correct payload',()=>{
+  const raw=Buffer.from('hello world\r\n\x04');
+  assert.deepEqual(frame(raw,SOT),{offset:-1,frame:null});
+  assert.throws(()=>analyzeCapture(hello,raw,frame(raw,SOT),analyze),/Missing fresh SOT/);
+  // A prior extra argument must not re-enable the old exception.
+  assert.equal(frame(raw,SOT,true).frame,null);
   const full=Buffer.concat([SOT,raw]);
-  const strict=analyzeCapture(hello,full,frame(full,SOT,true),analyze,SOT);
+  const strict=analyzeCapture(hello,full,frame(full,SOT),analyze);
   assert.equal(strict.sotObserved,true);
   assert.equal(strict.bytes,29);
+  assert.equal(strict.rawBytes,29);
+  assert.equal(strict.sha256,crypto.createHash('sha256').update(full).digest('hex'));
+  for(const bad of [Buffer.alloc(0),Buffer.from('bad\r\n\x04'),Buffer.from('hello world\r\n'),Buffer.concat([raw,raw])]){
+    assert.throws(()=>analyzeCapture(hello,bad,frame(bad,SOT),analyze));
+    assert.throws(()=>{const partial=Buffer.concat([SOT,bad]);return analyzeCapture(hello,partial,frame(partial,SOT),analyze);});
+  }
 });
-test('completion requires real EOT even with missing SOT',()=>{
+test('completion requires both observed SOT and EOT',()=>{
   const empty=cases.find(c=>c.id==='EmptyP'),raw=Buffer.from([4]);
-  assert.equal(analyzeCapture(empty,raw,frame(raw,SOT,true),analyze,SOT).eot,true);
-  assert.throws(()=>analyzeCapture(empty,Buffer.alloc(0),frame(Buffer.alloc(0),SOT,true),analyze,SOT));
+  assert.throws(()=>analyzeCapture(empty,raw,frame(raw,SOT),analyze),/Missing fresh SOT/);
+  const full=Buffer.concat([SOT,raw]);
+  assert.equal(analyzeCapture(empty,full,frame(full,SOT),analyze).eot,true);
+  assert.throws(()=>analyzeCapture(empty,SOT,frame(SOT,SOT),analyze));
 });
-test('continuous report count works with and without SOT',()=>{
+test('continuous report count requires observed SOT; prior ASCII preserved',()=>{
   const c=cases.find(c=>c.id==='HelloBlinkerP');
   const raw=Buffer.from('0T00:00:00.200 hello world 0\r\n0T00:00:05.200 hello world 5\r\n');
-  assert.equal(reportCount(raw,c,false),2);
-  assert.equal(reportCount(Buffer.concat([SOT,raw]),c,true),2);
+  assert.equal(reportCount(frame(raw,SOT).frame,c),0);
+  const full=Buffer.concat([SOT,raw]);
+  assert.equal(reportCount(frame(full,SOT).frame,c),2);
+  const prior=Buffer.from('previous output\r\n');
+  const framed=frame(Buffer.concat([prior,full]),SOT);
+  assert.equal(framed.offset,prior.length);
+  assert.deepEqual(framed.frame,full);
+  assert.throws(()=>frame(Buffer.concat([Buffer.from([4]),full]),SOT),/Non-text bytes/);
+});
+test('nRF54 loader permits only the merged pin-reset sequence',t=>{
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),'nrf54-loader-'));
+  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+  const workspace=path.join(root,'workspace'), gen=path.join(workspace,'.emscript');
+  const tools=path.join(root,'tools'), exe=path.join(tools,'segger-jlink/JLinkExe');
+  const cmd='../nordic.nrf54/nordic.distro.nrf54/jlink-cmds', source=path.resolve(gen,cmd);
+  const dir=path.join(root,'out');
+  for(const d of [gen,path.dirname(exe),path.dirname(source),dir])fs.mkdirSync(d,{recursive:true});
+  fs.writeFileSync(exe,'', {mode:0o700});
+  fs.writeFileSync(path.join(gen,'load.sh'),exe+' -CommandFile '+cmd);
+  const seq=['Device nRF54L15_M33','SelectInterface SWD','Speed 4000','Halt','Erase','LoadFile .out/main.out.hex','RSetType 2','Reset','Go','Exit'];
+  const board={board:nrf54,probeType:'jlink',probeSerial:'1234567890'};
+  const prepare=()=>prepareLoader(root,workspace,{'em.build.ToolsHome':tools},board,dir);
+  fs.writeFileSync(source,seq.join('\n')+'\n');
+  const loader=prepare();
+  assert.ok(loader.args.includes(board.probeSerial));
+  for (const bad of [seq.filter(s=>s!=='RSetType 2'),seq.map(s=>s==='RSetType 2'?'RSetType 0':s)]){
+    fs.writeFileSync(source,bad.join('\n')+'\n');
+    assert.throws(prepare,/J-Link command file has changed/);
+  }
 });
