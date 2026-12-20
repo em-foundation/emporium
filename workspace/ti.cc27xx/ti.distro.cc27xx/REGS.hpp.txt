@@ -6,6 +6,7 @@
 #include "../../ti.cc27xx/ti.distro.cc27xx/inc/hw_memmap.h"
 
 #include "../../ti.cc27xx/ti.distro.cc27xx/inc/cc27xx.h"
+#include "../../ti.cc27xx/ti.distro.cc27xx/inc/hw_aes.h"
 #include "../../ti.cc27xx/ti.distro.cc27xx/inc/hw_ckmd.h"
 #include "../../ti.cc27xx/ti.distro.cc27xx/inc/hw_clkctl.h"
 #include "../../ti.cc27xx/ti.distro.cc27xx/inc/hw_evtull.h"

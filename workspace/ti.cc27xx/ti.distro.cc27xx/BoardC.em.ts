@@ -13,6 +13,7 @@ import * as BusyWait from '@em.utils/BusyWait.em'
 import * as ButtonT from '@em.utils/ButtonT.em'
 import * as LedT from '@em.utils/LedT.em'
 import * as Uptimer from '@em.utils/UptimerRtc.em'
+import * as Aes128Ecb from '@ti.mcu.cc27xx/Aes128Ecb.em'
 import * as ConsoleUart0 from '@ti.mcu.cc27xx/ConsoleUart0.em'
 import * as EdgeT from '@ti.mcu.cc27xx/EdgeT.em'
 import * as ExtFlashDisabler from '@ti.mcu.cc27xx/ExtFlashDisabler.em'
@@ -80,6 +81,7 @@ export function em$configure(): void {
     BoardController.Led.$$dlg = SysLed
     // Saleae measured 494.81 ms at scalar 19 for a requested 500 ms.
     BusyWait.scalar.$$val = 20
+    Common.Aes128.$$dlg = Aes128Ecb
     Common.BusyWait.$$dlg = BusyWait
     Common.ConsoleUart.$$dlg = ConsoleUart0
     Common.GlobalInterrupts.$$dlg = GlobalInterrupts

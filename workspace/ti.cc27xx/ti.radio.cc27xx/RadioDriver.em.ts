@@ -6,6 +6,8 @@ import * as Common from '@em.mcu/Common.em'
 import * as FiberMgr from '@em.utils/FiberMgr.em'
 import * as GlobalInterrupts from '@em.arch.arm/GlobalInterrupts.em'
 import * as IntrVec from '@em.arch.arm/IntrVec.em'
+import * as Link from '@em.link/Link.em'
+import * as Mem from '@em.utils/Mem.em'
 import * as RadioDriverI from '@em.link/RadioDriverI.em'
 
 import * as Registry from '@em.link/Registry.em'
@@ -24,11 +26,13 @@ import * as $R from '@ti.distro.cc27xx/REGS.em'
 
 const handler = $config<RadioDriverI.Handler>()
 const pause_fiber = $config<FiberMgr.Obj>()
+const crypto_fiber = $config<FiberMgr.Obj>()
 
 export namespace em$meta {
     export function em$construct() {
         IntrVec.em$meta.useIntr('LRFD_IRQ0')
         pause_fiber.$$val = FiberMgr.em$meta.create($cb(pauseFB))
+        crypto_fiber.$$val = FiberMgr.em$meta.create($cb(cryptoFB))
     }
     export function bindHandler(h: RadioDriverI.Handler) {
         handler.$$val = h
@@ -37,7 +41,6 @@ export namespace em$meta {
 
 enum State { OFF, READY, TX, RX }
 var state: volatile_t<State> = State.OFF
-var prepared: TL.BufFrame = $null
 var old_ipeak: u32
 var prepared_tx_power: u16
 var rx_connected: bool_t
@@ -75,9 +78,8 @@ export function startEnable(): void {
     const params = Registry.getParams()
     cur_params = params
     if (params.$$.radio_phy != TL.Phy.BLE_1M
-        || params.$$.radio_power != 0
-        || params.$$.ble_tx_encrypted || params.$$.ble_rx_encrypted) {
-        printf`CC27xx requires BLE 1M, 0 dBm, unencrypted packets\n`()
+        || params.$$.radio_power != 0) {
+        printf`CC27xx requires BLE 1M, 0 dBm\n`()
         fail()
     }
     // CC23xx transition from CONNECT_IND to the connection profile:
@@ -115,14 +117,17 @@ function configureProfile(): void {
 }
 
 export function prepareTx(buf: TL.BufFrame): void {
-    if (state != State.READY || buf.$len < 2 || buf.$len > 39) fail()
-    prepared = buf
+    if (buf.$len < 2 || buf.$len > 39) fail()
+    TxPacket_o.prepare(buf)
 }
 
 export function startTx(chan: u8): void {
-    if (state != State.READY || prepared == $null || chan > 39) fail()
+    if (state != State.READY || chan > 39) fail()
+    const buf = TxPacket_o.take()
+    if (buf == $null) return
     const key = GlobalInterrupts.disable()
     state = State.TX
+    CryptoExchange_o.beginTx(buf)
     tx_channel = chan
     $R.LRFDRFE.SPARE5.$$ = prepared_tx_power
     $reg16[$R.LRFD_BUFRAM_BASE + $R.PBE_GENERIC_RAM_O_OPCFG] =
@@ -149,8 +154,10 @@ export function startTx(chan: u8): void {
         }
         Common.BusyWait.wait(1)
     }
-    RfFifo.writePkt(prepared, cur_params.$$.ble_acc_adr != 0)
-    prepared = $null
+    if (!TxPacket_o.write(buf)) {
+        GlobalInterrupts.restore(key)
+        return
+    }
     // Allow PBE to accept OP_TX before its scheduled start event.
     $R.LRFDDBELL.ICLR0.$$ = $R.LRFDDBELL_ICLR0_SYSTIM0
     $R.SYSTIM.CH2CC.$$ = tx_chained ? tx_start : $R.SYSTIM.TIME250N.$$ + 400
@@ -186,7 +193,7 @@ export function LRFD_IRQ0_isr$$(): void {
             rx_end_time = nowTimeUs()
             rx_ok_ticks = $R.SYSTIM.TIME250N.$$
             tx_start = rx_ok_ticks + TX_CHAIN_DELAY_US * 4
-            if (RfFifo.readPkt(cur_rx_buf, rx_connected, false) == 0) {
+            if (RfFifo.readPkt(cur_rx_buf, rx_connected, CryptoExchange_o.rxEncrypted()) == 0) {
                 cur_rx_buf = $null
             }
         } else if (mis & EVENT_TIMEOUT) {
@@ -197,6 +204,11 @@ export function LRFD_IRQ0_isr$$(): void {
 
         $R.LRFDDBELL.IMASK0.$$ = 0
         state = State.READY
+        if (!rx_timeout && cur_rx_buf != $null && CryptoExchange_o.rxEncrypted()) {
+            CryptoExchange_o.deferRx()
+            startTx(tx_channel)
+            return
+        }
         if (!rx_timeout && cur_rx_buf != $null && cur_params.$$.ble_chain != $null) {
             const reply = cur_params.$$.ble_chain(cur_rx_buf)
             if (reply != $null) {
@@ -211,6 +223,7 @@ export function LRFD_IRQ0_isr$$(): void {
 
         $R.LRFDDBELL.IMASK0.$$ = 0
         state = State.READY
+        if (CryptoExchange_o.completeTx()) return
         if (cur_params.$$.ble_exch_buf != $null) {
             startRx(cur_params.$$.ble_exch_buf, tx_channel, cur_params.$$.ble_exch_end_ms)
             return
@@ -224,7 +237,7 @@ export function disable(): void {
     const key = GlobalInterrupts.disable()
     Rtc.disableAux()
     pause_handler = $null
-    prepared = $null
+    TxPacket_o.cancel()
     tx_chained = false
     // Controller.start()/stop() may shut down an already-off radio.
     // Avoid touching unclocked LRFD registers or restoring an unsaved IPEAK.
@@ -270,8 +283,11 @@ function pauseFB(_: arg_t): void {
 
 export function startRx(buf: TL.BufPtr, chan: u8, timeout: u16): void {
     if (state != State.READY || buf == $null || chan > 39) fail()
-    if (cur_params.$$.ble_rx_encrypted) fail()
     const key = GlobalInterrupts.disable()
+    if (!CryptoExchange_o.configureRx()) {
+        GlobalInterrupts.restore(key)
+        return
+    }
     state = State.RX
     rx_connected = cur_params.$$.ble_acc_adr != 0
     RfCtrl.enableImages()
@@ -316,3 +332,239 @@ export function startRx(buf: TL.BufPtr, chan: u8, timeout: u16): void {
     GlobalInterrupts.restore(key)
 }
 
+
+function cryptoFB(_: arg_t) {
+    CryptoExchange_o.completeRx()
+}
+
+// ---- TX packet storage ----
+
+class WirePacket extends $vector<u8> { $len = 34 }
+
+// One prepared candidate plus retained ciphertext for link-layer retries.
+class TxPacket extends $struct {
+    prepared_buf: TL.BufPtr
+    prepared_len: u16
+    cipher_buf: TL.BufPtr
+    cipher_source: TL.BufPtr
+    cipher_lo: u32
+    cipher_hi: u8
+    wire_source: TL.BufPtr
+    wire_lo: u32
+    wire_hi: u8
+    wire: WirePacket
+}
+interface TxPacket {
+    prepare(this: TxPacket, buf: TL.BufFrame): void
+    stage(this: TxPacket, buf: TL.BufFrame): bool_t
+    take(this: TxPacket): TL.BufFrame
+    write(this: TxPacket, buf: TL.BufFrame): bool_t
+    cancel(this: TxPacket): void
+}
+
+var TxPacket_o: TxPacket
+
+TxPacket.prototype.prepare = function (this: TxPacket, buf: TL.BufFrame): void {
+    // A fiber can prepare while a radio interrupt consumes the previous packet.
+    const key = GlobalInterrupts.disable()
+    const params = Registry.getParams()
+    const src = <TL.BufPtr>$$(buf[0])
+    if (!params.$$.ble_tx_encrypted) {
+        this.cipher_buf = $null
+        this.cipher_source = $null
+        this.wire_source = $null
+    } else if (src[1] != 0) {
+        const lo = params.$$.ble_tx_ctr_lo
+        const hi = params.$$.ble_tx_ctr_hi
+        if (!(this.wire_source == src && this.wire_lo == lo && this.wire_hi == hi)
+            && !(this.cipher_source == src && this.cipher_lo == lo && this.cipher_hi == hi)) {
+            this.cipher_buf = Link.PacketCrypto.prepareTx(src, lo, hi)
+            if (this.cipher_buf == $null) {
+                GlobalInterrupts.restore(key)
+                fail()
+                return
+            }
+            this.cipher_source = src
+            this.cipher_lo = lo
+            this.cipher_hi = hi
+        }
+    }
+    this.prepared_len = buf.$len
+    this.prepared_buf = src
+    GlobalInterrupts.restore(key)
+}
+
+TxPacket.prototype.stage = function (this: TxPacket, buf: TL.BufFrame): bool_t {
+    const src = <TL.BufPtr>$$(buf[0])
+    const lo = cur_params.$$.ble_tx_ctr_lo
+    const hi = cur_params.$$.ble_tx_ctr_hi
+    if (!(this.wire_source == src && this.wire_lo == lo && this.wire_hi == hi)) {
+        if (this.cipher_source != src || this.cipher_lo != lo || this.cipher_hi != hi || this.cipher_buf == $null) {
+            printf`TI TX ciphertext not prepared FAIL\n`()
+            fail()
+            return false
+        }
+        Mem.cpy(this.wire.$ptr(), this.cipher_buf, 3 + this.cipher_buf[1])
+        this.wire_source = src
+        this.wire_lo = lo
+        this.wire_hi = hi
+    }
+    // CCM excludes SN/NESN/MD from AAD.
+    this.wire[0] = buf[0]
+    return true
+}
+
+TxPacket.prototype.take = function (this: TxPacket): TL.BufFrame {
+    if (this.prepared_buf == $null) {
+        printf`RadioDriver TX not prepared FAIL\n`()
+        fail()
+        return $null
+    }
+    const buf = this.prepared_buf.$frame(this.prepared_len)
+    this.prepared_buf = $null
+    return buf
+}
+
+TxPacket.prototype.cancel = function (this: TxPacket): void {
+    this.prepared_buf = $null
+}
+
+TxPacket.prototype.write = function (this: TxPacket, buf: TL.BufFrame): bool_t {
+    if (CryptoExchange_o.txEncrypted() && buf[1] != 0) {
+        if (!this.stage(buf)) return false
+        RfFifo.writePkt(this.wire.$frame(0, 3 + this.wire[1]), true)
+    } else {
+        RfFifo.writePkt(buf, cur_params.$$.ble_acc_adr != 0)
+    }
+    return true
+}
+
+// ---- Deferred crypto exchange ----
+
+class EmptyReply extends $vector<u8> { $len = 3 }
+
+class CryptoExchange extends $struct {
+    empty_reply: EmptyReply
+    reply_buf: TL.BufPtr
+    reply_len: u16
+    last_tx_flags: u8
+    ack_pending: bool_t
+    ack_flags: u8
+    pending: volatile_t<bool_t>
+    rx_lo: u32
+    rx_hi: u8
+    rx_encrypted: bool_t
+    tx_encrypted: bool_t
+}
+interface CryptoExchange {
+    configureRx(this: CryptoExchange): bool_t
+    rxEncrypted(this: CryptoExchange): bool_t
+    txEncrypted(this: CryptoExchange): bool_t
+    beginTx(this: CryptoExchange, buf: TL.BufFrame): void
+    deferRx(this: CryptoExchange): void
+    completeTx(this: CryptoExchange): bool_t
+    completeRx(this: CryptoExchange): void
+}
+
+var CryptoExchange_o: CryptoExchange
+
+CryptoExchange.prototype.configureRx = function (this: CryptoExchange): bool_t {
+    if (this.pending) {
+        printf`TI RX buffer still owned by crypto FAIL\n`()
+        fail()
+        return false
+    }
+    this.rx_encrypted = cur_params.$$.ble_rx_encrypted
+    if (!this.rx_encrypted) {
+        this.reply_buf = $null
+        this.ack_pending = false
+    }
+    // Profiles reset each event; pending ACKs must survive RX timeouts.
+    cur_params.$$.ble_rx_ack_pending = this.ack_pending
+    return true
+}
+
+CryptoExchange.prototype.rxEncrypted = function (this: CryptoExchange): bool_t {
+    return this.rx_encrypted
+}
+
+CryptoExchange.prototype.txEncrypted = function (this: CryptoExchange): bool_t {
+    return this.tx_encrypted
+}
+
+CryptoExchange.prototype.beginTx = function (this: CryptoExchange, buf: TL.BufFrame): void {
+    this.tx_encrypted = cur_params.$$.ble_tx_encrypted
+    this.last_tx_flags = buf[0]
+}
+
+CryptoExchange.prototype.deferRx = function (this: CryptoExchange): void {
+    this.rx_lo = cur_params.$$.ble_rx_ctr_lo
+    this.rx_hi = cur_params.$$.ble_rx_ctr_hi
+    // A retry uses the last authenticated RX counter.
+    if (cur_rx_buf[1] != 0 && (cur_rx_buf[0] & 0x08) != cur_params.$$.ble_rx_next_sn
+        && (this.rx_lo != 0 || this.rx_hi != 0)) {
+        if (this.rx_lo == 0) this.rx_hi -= 1
+        this.rx_lo -= 1
+    }
+    this.pending = true
+    this.rx_encrypted = false
+    tx_chained = true
+    if (this.reply_buf != $null) {
+        // This reply was selected and encrypted after the previous event.
+        prepareTx(this.reply_buf.$frame(this.reply_len))
+    } else {
+        // Do not acknowledge this RX until its MIC has been verified.
+        // Reuse the old TX SN: the controller has not selected a new PDU.
+        this.empty_reply[0] = 0x01 | (this.last_tx_flags & 0x08) | (cur_params.$$.ble_rx_next_sn >> 1)
+        this.empty_reply[1] = 0
+        this.empty_reply[2] = 0
+        prepareTx(this.empty_reply.$frame())
+    }
+}
+
+CryptoExchange.prototype.completeTx = function (this: CryptoExchange): bool_t {
+    if (this.tx_encrypted) {
+        Link.PacketCrypto.completeTx()
+        this.tx_encrypted = false
+    }
+    if (this.ack_pending && (this.last_tx_flags & 0x04) == this.ack_flags) {
+        this.ack_pending = false
+        cur_params.$$.ble_rx_ack_pending = false
+    }
+    if (this.pending) {
+        $R.LRFDDBELL.IMASK0.$$ = 0
+        state = State.READY
+        crypto_fiber.$$.post()
+        return true
+    }
+    return false
+}
+
+// Own cur_rx_buf until authentication and the controller callback have finished.
+// The next event is scheduled only after this fiber releases that ownership.
+CryptoExchange.prototype.completeRx = function (this: CryptoExchange): void {
+    if (!this.pending) return
+    Link.PacketCrypto.prepareRx(cur_rx_buf, this.rx_lo, this.rx_hi)
+    const plain = Link.PacketCrypto.completeRx()
+    if (plain == $null) {
+        printf`TI deferred RX MIC verification FAIL\n`()
+        fail()
+        return
+    }
+    if (plain != cur_rx_buf) Mem.cpy(cur_rx_buf, plain, 3 + plain[1])
+    this.reply_buf = $null
+    if (cur_params.$$.ble_chain != $null) {
+        const tx = cur_params.$$.ble_chain(cur_rx_buf)
+        if (tx != $null) {
+            prepareTx(tx)
+            if (cur_params.$$.ble_tx_encrypted && tx[1] != 0 && !TxPacket_o.stage(tx)) return
+            this.reply_buf = <TL.BufPtr>$$(tx[0])
+            this.reply_len = tx.$len
+            this.ack_flags = tx[0] & 0x04
+            this.ack_pending = (this.last_tx_flags & 0x04) != this.ack_flags
+            cur_params.$$.ble_rx_ack_pending = this.ack_pending
+        }
+    }
+    this.pending = false
+    if (handler != $null) handler()
+}
