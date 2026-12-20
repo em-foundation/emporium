@@ -67,3 +67,45 @@ test('explicit multiple board and case selection; confirmation required',()=>{
   assert.throws(()=>args(['--board','NRF52_DK','--all','--confirm-flash']));
   assert.throws(()=>args(['--board','NRF52_DK','--board','NRF52_DK','--confirm-flash']));
 });
+
+const { allowMissingSot, frame, reportCount, analyzeCapture } = require('./qualify-hardware.cjs');
+const { cases, SOT, analyze } = require('./qualify-runtime.cjs');
+const crypto = require('node:crypto');
+const nrf54='nordic.nrf54://NRF54L15_DK';
+const hello=cases.find(c=>c.id==='HelloP');
+test('missing SOT exception applies only to nRF54L15 and strict mode disables it',()=>{
+  assert.equal(allowMissingSot(nrf54),true);
+  assert.equal(allowMissingSot(nrf54,true),false);
+  assert.equal(allowMissingSot('nordic.nrf52://NRF52_DK'),false);
+  assert.equal(allowMissingSot('ti.cc23xx://LP_EM_CC2340R5'),false);
+  assert.equal(args(['--board','NRF54L15_DK','--strict-sot','--confirm-flash']).strictSot,true);
+});
+test('nRF54 missing SOT preserves true bytes and hash, validates all payload',()=>{
+  const raw=Buffer.from('hello world\r\n\x04');
+  const f=frame(raw,SOT,true);
+  assert.equal(f.offset,-1);
+  assert.deepEqual(f.frame,raw);
+  const v=analyzeCapture(hello,raw,f,analyze,SOT);
+  assert.equal(v.sotObserved,false);
+  assert.equal(v.bytes,14);
+  assert.equal(v.sha256,crypto.createHash('sha256').update(raw).digest('hex'));
+  assert.throws(()=>analyzeCapture(hello,raw,frame(raw,SOT),analyze,SOT),/Missing fresh SOT/);
+  for(const bad of [Buffer.alloc(0),Buffer.from('bad\r\n\x04'),Buffer.from('hello world\r\n'),Buffer.concat([Buffer.from([0,3]),raw]),Buffer.concat([raw,raw])]){
+    assert.throws(()=>analyzeCapture(hello,bad,frame(bad,SOT,true),analyze,SOT));
+  }
+  const full=Buffer.concat([SOT,raw]);
+  const strict=analyzeCapture(hello,full,frame(full,SOT,true),analyze,SOT);
+  assert.equal(strict.sotObserved,true);
+  assert.equal(strict.bytes,29);
+});
+test('completion requires real EOT even with missing SOT',()=>{
+  const empty=cases.find(c=>c.id==='EmptyP'),raw=Buffer.from([4]);
+  assert.equal(analyzeCapture(empty,raw,frame(raw,SOT,true),analyze,SOT).eot,true);
+  assert.throws(()=>analyzeCapture(empty,Buffer.alloc(0),frame(Buffer.alloc(0),SOT,true),analyze,SOT));
+});
+test('continuous report count works with and without SOT',()=>{
+  const c=cases.find(c=>c.id==='HelloBlinkerP');
+  const raw=Buffer.from('0T00:00:00.200 hello world 0\r\n0T00:00:05.200 hello world 5\r\n');
+  assert.equal(reportCount(raw,c,false),2);
+  assert.equal(reportCount(Buffer.concat([SOT,raw]),c,true),2);
+});

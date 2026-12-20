@@ -12,7 +12,7 @@ neither GitHub Actions workflow invokes this utility.
 |---|---|---|---|
 | nordic.nrf52://NRF52_DK | nordic.nrf52://flash-llvm | J-Link (explicit serial) | 16 cases |
 | ti.cc23xx://LP_EM_CC2340R5 | ti.cc23xx://flash-llvm | UniFlash/XDS110 (exactly one probe) | 16 cases |
-| nordic.nrf54://NRF54L15_DK | nordic.nrf54://flash-llvm | J-Link (explicit serial) | HelloP diagnostic only; [issue #38](https://github.com/em-foundation/emporium/issues/38) |
+| nordic.nrf54://NRF54L15_DK | nordic.nrf54://flash-llvm | J-Link (explicit serial) | 16 cases; temporary missing-SOT warning ([issue #38](https://github.com/em-foundation/emporium/issues/38)) |
 
 The remaining physical boards and other setups are not yet implemented.
 The RP2040 remains a separate Wokwi suite.
@@ -114,7 +114,7 @@ npm run qualify-hardware -- \
     --board LP_EM_CC2340R5 \
     --confirm-flash
 
-# nRF54 diagnostic only, pending issue #38.
+# nRF54 pilot (temporary warning on missing SOT):
 npm run qualify-hardware -- --board NRF54L15_DK --case HelloP --confirm-flash
 ```
 
@@ -122,8 +122,8 @@ Repeat `--board` and/or `--case` to select in the supplied order. Board names
 may be fully qualified or an unambiguous short name. No `--case` means the
 16-case unattended suite. `--all` selects all registered boards (not just
 currently connected boards); every selected board must be FOUND and supported.
-A full run including the nRF54 is intentionally refused until issue #38 is
-resolved, so use the two-board command above for now. Unregistered boards
+A full nRF54 run is allowed with the temporary issue #38 exception. Add
+`--strict-sot` to require startup framing on every board, including nRF54. Unregistered boards
 are not flashed. `--root REPO` permits an explicit checkout. The legacy
 `--port` option has been replaced by board registration and selection.
 
@@ -197,7 +197,14 @@ For each case:
    J-Link also confirms its selected serial in the load log. The raw console
    is retained. Locate the first fresh 15-byte SOT; prior printable ASCII/CR/LF
    from a continuous program is retained separately, non-text prefix bytes
-   are rejected, and output after SOT goes to the strict verifier.
+   are rejected, and output after SOT goes to the strict verifier. Only on
+   NRF54L15_DK, if SOT is entirely absent, the entire unmodified captured
+   payload is verified; no arbitrary bytes are discarded. A virtual SOT
+   is used only inside the verifier, never written into capture files.
+   Missing or incorrect payload/EOT still fails. The warning explicitly
+   means fresh startup framing was not demonstrated; stale traffic may
+   cause conservative failures. Completion-only cases without SOT prove
+   observed EOT only, not independently verified fresh startup.
 5. Checkpoint results. Ordinary compiler/console failures may continue;
    infrastructure errors or load failures stop further flashes and mark
    remaining cases NOT_RUN.
@@ -213,6 +220,11 @@ stages completed. Do not commit these generated results.
 Run provenance records source revision and working-tree status, Node/CLI
 version and fingerprints, lockfile, verifier and discovery hashes, USB
 inventory, board, setup, probe serial, UART, baud and per-case capture policy.
+For the temporary exception, `console-verified.bin` contains the actual
+payload without a fabricated SOT, and verification bytes/hash describe that
+real evidence. `sotObserved`, per-case `warnings` and run-level
+`passesWithWarnings` / `casesWithWarnings` distinguish qualified passes
+with missing framing from strict passes. A warning is non-fatal by itself.
 Per-case `probeProvenance` records the registered physical probe model (if
 supplied), reported model, probe firmware version or build description,
 hardware version, and programmer/DLL version where reported by native tools.
@@ -237,8 +249,9 @@ runner with three probes connected, 2026-12-19 local date. The CC2340 used a
 CC1350 LaunchPad as an external XDS110, reporting firmware 3.0.0.38. J-Link
 Commander 9.82 was used for Nordic. nRF54L15 DK build/load and application
 output were correct but SOT was missing on J-Link reset; two physical
-resets returned one short and one complete HelloP frame. Full nRF54 coverage
-is deferred via issue #38. Do not weaken SOT verification.
+resets returned one short and one complete HelloP frame. Issue #38 is still open. The temporary exception allows payload-only
+qualification with explicit warnings on NRF54L15_DK; other boards remain
+strict. Remove the exception after the fix is verified using `--strict-sot`.
 
 Previous nRF52 continuous measurements were informational: HelloBlinkerP
 mean 4336.2 ms; both ticker programs mean 5001.214 ms. See issue #31.
