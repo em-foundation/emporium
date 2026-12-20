@@ -190,7 +190,7 @@ async function captureLoad(port, loader, cwd, dir, env, c, sot, beforeLoad, allo
 function args(argv) {
   const o = { root: path.resolve(__dirname, '../..'), config: null, boards: [], all: false, confirm: false, strictSot: false, ids: [] };
   if (argv.length === 1 && argv[0] === '--help') {
-    console.log('Usage: qualify-hardware.cjs (--all | --board NAME [--board NAME ...]) --confirm-flash [--case ID ...] [--config FILE] [--root REPO]\nDefault: all 16 cases per selected board. NRF54L15_DK missing SOT is a warning (issue #38); --strict-sot restores mandatory SOT on all boards. --list displays cases.');
+    console.log('Usage: qualify-hardware.cjs [--all | --board all | --board NAME [--board NAME ...]] --confirm-flash [--case all | --case ID ...] [--config FILE] [--root REPO]\n--board all (or omit --board and --all): all registered boards currently FOUND. --all: all registered boards must be FOUND.\n--case all (or omit --case): all 16 cases per selected board. NRF54L15_DK missing SOT is a warning (issue #38); --strict-sot restores mandatory SOT on all boards. --list displays cases.');
     return null;
   }
   if (argv.length === 1 && argv[0] === '--list') {
@@ -207,10 +207,32 @@ function args(argv) {
     if (a==='--root') o.root=path.resolve(v);
     else if (a==='--config') o.config=path.resolve(v);
     else if (a==='--board') { check(!o.boards.includes(v),'Duplicate board selector'); o.boards.push(v); }
-    else { check(Object.hasOwn(POLICY,v) && !o.ids.includes(v),'Unknown or duplicate case '+v); o.ids.push(v); }
+    else { check((v==='all' || Object.hasOwn(POLICY,v)) && !o.ids.includes(v),'Unknown or duplicate case '+v); o.ids.push(v); }
   }
-  check(o.confirm && (o.all !== Boolean(o.boards.length)), 'Specify --all OR --board, plus --confirm-flash');
+  check(o.confirm, 'Specify --confirm-flash');
+  check(!o.all || !o.boards.length, 'Specify --all OR --board, not both');
+  check(!o.boards.includes('all') || o.boards.length===1, '--board all cannot be combined with named boards');
+  check(!o.ids.includes('all') || o.ids.length===1, '--case all cannot be combined with named cases');
   return o;
+}
+function selectCaseIds(o) {
+  return !o.ids.length || o.ids.includes('all') ? Object.keys(POLICY) : o.ids;
+}
+function boardSelectionMode(o) {
+  return o.all?'all-registered':(!o.boards.length || o.boards.includes('all'))?'all-found':'explicit';
+}
+function selectBoards(o, inventory) {
+  const registered=inventory.boards.filter(b=>b.board);
+  const boards=o.all?registered:boardSelectionMode(o)==='all-found'?registered.filter(b=>b.status==='FOUND'):o.boards.map(name=>{
+    const matches=registered.filter(b=>b.board===name||b.board.split('://')[1]===name);
+    check(matches.length===1,'No uniquely selected registered board: '+name);
+    return matches[0];
+  });
+  check(boards.length>0,'No selected registered boards (check hardware discovery)');
+  check(new Set(boards.map(b=>b.probeType+':'+b.probeSerial)).size===boards.length,'Duplicate selected probe');
+  check(boards.every(b=>b.status==='FOUND' && LOADERS[b.board] && b.setup===b.board.split('://')[0]+'://flash-llvm'),
+    'Every selected board must be FOUND and supported before any flash');
+  return boards;
 }
 function discover(root, config, env) {
   const script=path.join(root,'test/qualification/discover-hardware.cjs');
@@ -398,7 +420,7 @@ async function main(argv) {
   const verifier=path.join(qual,'qualify-runtime.cjs');
   const {cases,analyze,SOT:sot}=require(verifier);
   check(Buffer.isBuffer(sot) && sot.equals(Buffer.from([0,0,...Array(13).fill(3)])), 'Verifier startup framing changed');
-  const selected=(o.ids.length?o.ids:Object.keys(POLICY)).map(id=>{
+  const selected=selectCaseIds(o).map(id=>{
     const c=cases.find(c=>c.id===id);
     check(c?.kind===POLICY[id].kind,'Missing or changed verifier case '+id);
     return {...c,...POLICY[id]};
@@ -414,20 +436,16 @@ async function main(argv) {
   try {
     fs.writeFileSync(path.join(lock, 'owner.json'), JSON.stringify({ pid: process.pid, mode: 'hardware', startedAt: now() }));
     const inventory=discover(root,o.config,env);
-    const registered=inventory.boards.filter(b=>b.board);
-    const boards=o.all?registered:o.boards.map(name=>{
-      const matches=registered.filter(b=>b.board===name||b.board.split('://')[1]===name);
-      check(matches.length===1,'No uniquely selected registered board: '+name);
-      return matches[0];
-    });
-    check(boards.length>0,'No selected registered boards');
-    check(new Set(boards.map(b=>b.probeType+':'+b.probeSerial)).size===boards.length,'Duplicate selected probe');
-    check(boards.every(b=>b.status==='FOUND' && LOADERS[b.board] && b.setup===b.board.split('://')[0]+'://flash-llvm'),
-      'Every selected board must be FOUND and supported before any flash');
+    if(boardSelectionMode(o)==='all-found') {
+      for(const b of inventory.boards.filter(b=>b.board && b.status!=='FOUND')) {
+        console.log('Excluded '+b.board+' | '+b.status);
+      }
+    }
+    const boards=selectBoards(o,inventory);
     const dir=fs.mkdtempSync(path.join(output,'hardware-'+now().replace(/[:.]/g,'-')+'-'));
     resultPath=path.join(dir,'hardware-results.json');
     const jobs=boards.flatMap(b=>selected.map(c=>({b,c})));
-    run={schemaVersion:4,strictSot:o.strictSot,mode:'hardware-multiboard-runtime',inventory,baud:BAUD,startedAt:now(),
+    run={schemaVersion:4,strictSot:o.strictSot,mode:'hardware-multiboard-runtime',selection:{boardMode:boardSelectionMode(o),boardSelectors:o.boards,caseSelectors:o.ids},inventory,baud:BAUD,startedAt:now(),
       revision:git(root,['rev-parse','HEAD']),branch:git(root,['rev-parse','--abbrev-ref','HEAD']),
       gitStatusBefore:git(root,['status','--porcelain']),nodeVersion:process.version,
       emscriptVersion:command(cli,['--version'],workspace,env),cliSha256:sha(cli),
@@ -467,5 +485,5 @@ async function main(argv) {
 }
 if (require.main === module) main(process.argv.slice(2)).then(code=>{ process.exitCode=code; })
   .catch(e=>{ console.error('Hardware qualification error: '+e.message); process.exitCode=2; });
-module.exports={allowMissingSot,frame,reportCount,analyzeCapture,captureLoad,prepareLoader,preflight,args,readProbeProvenance,readProgrammerVersion};
+module.exports={allowMissingSot,frame,reportCount,analyzeCapture,captureLoad,prepareLoader,preflight,args,selectCaseIds,boardSelectionMode,selectBoards,readProbeProvenance,readProgrammerVersion};
 

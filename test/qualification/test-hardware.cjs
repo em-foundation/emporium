@@ -2,7 +2,7 @@
 'use strict';
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
-const { readProbeProvenance, readProgrammerVersion, args } = require('./qualify-hardware.cjs');
+const { readProbeProvenance, readProgrammerVersion, args, boardSelectionMode, selectBoards, selectCaseIds } = require('./qualify-hardware.cjs');
 const { portRecord, validateConfig, resolveInventory } = require('./discover-hardware.cjs');
 
 test('J-Link firmware build and software version are distinct', () => {
@@ -66,6 +66,58 @@ test('explicit multiple board and case selection; confirmation required',()=>{
   assert.throws(()=>args(['--board','NRF52_DK']));
   assert.throws(()=>args(['--board','NRF52_DK','--all','--confirm-flash']));
   assert.throws(()=>args(['--board','NRF52_DK','--board','NRF52_DK','--confirm-flash']));
+});
+
+test('explicit all cases is equivalent to omission; mixed selections rejected',()=>{
+  const parse=(...opts)=>args(['--board','NRF52_DK','--confirm-flash',...opts]);
+  const all=selectCaseIds(parse('--case','all'));
+  assert.equal(all.length,16);
+  assert.equal(new Set(all).size,16);
+  assert.deepEqual(all,selectCaseIds(parse()));
+  assert.deepEqual(selectCaseIds(parse('--case','EmptyP','--case','HelloP')),['EmptyP','HelloP']);
+  for(const opts of [['--case','all','--case','HelloP'],['--case','HelloP','--case','all'],['--case','all','--case','all']]){
+    assert.throws(()=>parse(...opts));
+  }
+});
+
+test('all-found board selection excludes missing, conflicted and unregistered probes',()=>{
+  const b=(board,probeSerial,status)=>({board,probeSerial,status,probeType:'jlink',setup:board.split('://')[0]+'://flash-llvm'});
+  const found=b('nordic.nrf52://NRF52_DK','1','FOUND');
+  const missing=b('nordic.nrf54://NRF54L15_DK','2','MISSING');
+  const conflict=b('nordic.nrf52://NRF52_DK','3','CONFLICT');
+  const inventory={boards:[found,missing,conflict,{status:'UNREGISTERED',probeSerial:'4'}]};
+  const parse=(...opts)=>args([...opts,'--confirm-flash']);
+  const connected=parse('--board','all','--case','all');
+  assert.deepEqual(selectBoards(connected,inventory),[found]);
+  const second={...missing,status:'FOUND'};
+  assert.deepEqual(selectBoards(connected,{boards:[found,second]}),[found,second]);
+  const defaults=parse();
+  assert.equal(boardSelectionMode(defaults),'all-found');
+  assert.equal(boardSelectionMode(connected),'all-found');
+  assert.equal(boardSelectionMode(parse('--all')),'all-registered');
+  assert.equal(boardSelectionMode(parse('--board','NRF52_DK')),'explicit');
+  assert.deepEqual(selectBoards(defaults,inventory),[found]);
+  assert.deepEqual(selectBoards(defaults,{boards:[found,second]}),[found,second]);
+  assert.deepEqual(selectCaseIds(defaults),selectCaseIds(connected));
+  assert.equal(selectCaseIds(defaults).length,16);
+  assert.deepEqual(selectCaseIds(parse('--case','HelloP')),['HelloP']);
+  assert.deepEqual(selectBoards(parse('--case','HelloP'),inventory),[found]);
+  assert.throws(()=>args([]),/confirm-flash/);
+  assert.throws(()=>args(['--case','HelloP']),/confirm-flash/);
+  assert.throws(()=>selectBoards(defaults,{boards:[missing,conflict]}),/No selected registered boards/);
+  assert.throws(()=>selectBoards(connected,{boards:[missing,conflict]}),/No selected registered boards/);
+  assert.throws(()=>selectBoards(parse('--all'),inventory),/FOUND and supported/);
+  assert.throws(()=>selectBoards(parse('--board','NRF54L15_DK'),inventory),/FOUND and supported/);
+  assert.throws(()=>selectBoards(connected,{boards:[{...found,setup:'wrong'}]}),/FOUND and supported/);
+  assert.throws(()=>selectBoards(connected,{boards:[found,found]}),/Duplicate selected probe/);
+  assert.throws(()=>args(['--board','all']));
+  for(const opts of [['--board','all','--board','NRF52_DK'],['--board','NRF52_DK','--board','all'],['--board','all','--all'],['--board','all','--board','all']]){
+    assert.throws(()=>parse(...opts));
+  }
+  const strict=parse('--all','--case','all');
+  assert.deepEqual(selectBoards(strict,{boards:[found]}),[found]);
+  assert.equal(selectCaseIds(strict).length,16);
+  assert.deepEqual(selectCaseIds(parse('--all','--case','HelloP')),['HelloP']);
 });
 
 const { allowMissingSot, frame, reportCount, analyzeCapture } = require('./qualify-hardware.cjs');

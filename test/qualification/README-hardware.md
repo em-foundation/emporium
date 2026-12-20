@@ -108,6 +108,15 @@ npm run qualify-hardware -- --list
 # One example on one board.
 npm run qualify-hardware -- --board NRF52_DK --case HelloP --confirm-flash
 
+# One example on every currently connected registered board.
+npm run qualify-hardware -- --case HelloP --confirm-flash
+
+# Default: all 16 cases on every currently connected registered board.
+npm run qualify-hardware -- --confirm-flash
+
+# Equivalent explicit selection.
+npm run qualify-hardware -- --board all --case all --confirm-flash
+
 # Full 32-case matrix (16 per board, sequential).
 npm run qualify-hardware -- \
     --board NRF52_DK \
@@ -119,9 +128,17 @@ npm run qualify-hardware -- --board NRF54L15_DK --case HelloP --confirm-flash
 ```
 
 Repeat `--board` and/or `--case` to select in the supplied order. Board names
-may be fully qualified or an unambiguous short name. No `--case` means the
-16-case unattended suite. `--all` selects all registered boards (not just
-currently connected boards); every selected board must be FOUND and supported.
+may be fully qualified or an unambiguous short name. `--case all` (or no
+`--case`) selects the full 16-case unattended suite. `--board all` (or omitting
+both `--board` and `--all`) selects all registered boards currently FOUND,
+reporting excluded registered boards
+by discovery status; an empty selection is an error. Unregistered probes
+are never selected. The existing `--all` switch selects all registered boards
+(not just currently connected boards); every selected board must be FOUND and
+supported. It accepts optional case filters as before. Do not combine
+`--board all` with named boards or `--all`, or `--case all` with named cases.
+All flashing still requires `--confirm-flash` and passes existing safety checks.
+The results JSON records the selection mode and selectors alongside inventory.
 A full nRF54 run is allowed with the temporary issue #38 exception. Add
 `--strict-sot` to require startup framing on every board, including nRF54. Unregistered boards
 are not flashed. `--root REPO` permits an explicit checkout. The legacy
