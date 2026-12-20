@@ -59,12 +59,23 @@ export function readPkt(buf: TL.BufPtr, connected: bool_t, encrypted: bool_t): u
     return sz
 }
 
+export function txFifoAddress(connected: bool_t): u32 {
+    // Match TI's CC27xx FIFO access for the connected reply path.
+    const tx_fifo_unwrapped_base = 0x4009_3800
+    const fifo_offset = ($R.LRFDPBE.FCFG1.$$ & $R.LRFDPBE_FCFG1_TXSTRT_M) << 2
+    return <u32>((connected ? tx_fifo_unwrapped_base : $R.LRFD_BUFRAM_BASE) + fifo_offset)
+}
+
 export function writePkt(buf: TL.BufFrame, connected: bool_t) {
     prepareTX()
     const sz = <u8>(buf.$len - (connected ? 1 : 0))
     let word = <u32>(0x02030000 | (sz + 4))
-    const fifo_base = <u32>($R.LRFD_BUFRAM_BASE + ($R.LRFDPBE.FCFG1.$$ << 2))
+    const fifo_base = txFifoAddress(connected)
     let addr = fifo_base
+    if (connected) {
+        // TI SDK RCL-515 guard before the first FIFO write.
+        e$`asm volatile ("nop; nop; nop; nop" ::: "memory")`
+    }
     $reg32[addr] = word
 
     addr += 4
