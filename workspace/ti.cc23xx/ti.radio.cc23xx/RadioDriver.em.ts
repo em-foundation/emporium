@@ -4,6 +4,7 @@ export const $U = $declare('MODULE', RadioDriverI)
 import * as $R from '@ti.distro.cc23xx/REGS.em'
 
 import * as Channel from '@em.link.ble/Channel.em'
+import * as Debug from '@em.lang/Debug.em'
 import * as FiberMgr from '@em.utils/FiberMgr.em'
 import * as GlobalInterrupts from '@em.arch.arm/GlobalInterrupts.em'
 import * as Idle from '@ti.mcu.cc23xx/Idle.em'
@@ -61,6 +62,91 @@ var tx_chained = false
 var tx_start = 0
 var enable_notify: bool_t
 
+// Temporary first-connected-exchange probe; print only after TX and then halt.
+var diag_rx_armed: bool_t
+var diag_rx_seen: bool_t
+var diag_tx_pending: bool_t
+var diag_first_channel: u8
+var diag_first_rx_header: u8
+var diag_first_tx_header: u8
+var diag_first_tx_end_cause: u16
+var diag_first_tx_slack_ticks: i32
+var diag_first_tx_wp: u16
+var diag_first_tx_rp: u16
+class TxReadbackWords extends $vector<u32> { $len = 11 }
+var diag_tx_fifo_words: TxReadbackWords
+var diag_tx_fifo_count: u8
+var diag_tx_access_address: u32
+var diag_tx_crc_seed: u32
+var diag_tx_white_init: u16
+
+// RF register readbacks: before first connected RX and after first TX completes.
+// These show programmed settings, not a measurement of over-the-air frequency.
+class FrequencyReadbackWords extends $vector<u32> { $len = 8 }
+var diag_rx_frequency: FrequencyReadbackWords
+var diag_tx_frequency: FrequencyReadbackWords
+var diag_requested_hz: u32
+var diag_reply_channel: u8
+var diag_first_rx_start_ticks: u32
+var diag_first_rx_ok_ticks: u32
+var diag_first_tx_target_ticks: u32
+var diag_first_tx_submit_before_ticks: u32
+var diag_first_tx_submit_after_ticks: u32
+var diag_first_tx_done_ticks: u32
+
+function snapshotFrequency(dst: ptr_t<u32>) {
+    dst[0] = $reg32[$R.LRFDRFE32_BASE + $R.LRFDRFE32_O_PLLM0]
+    dst[1] = $reg32[$R.LRFDRFE32_BASE + $R.LRFDRFE32_O_PLLM1]
+    dst[2] = $reg32[$R.LRFDRFE32_BASE + $R.LRFDRFE32_O_PRE1_PRE0]
+    dst[3] = $reg32[$R.LRFDRFE32_BASE + $R.LRFDRFE32_O_CALMMID_CALMCRS]
+    dst[4] = $reg16[$R.LRFD_RFERAM_BASE + $R.RFE_COMMON_RAM_O_RXIF]
+    dst[5] = $reg16[$R.LRFD_RFERAM_BASE + $R.RFE_COMMON_RAM_O_TXIF]
+    dst[6] = $R.LRFDMDM.DEMMISC0.$$
+    dst[7] = $R.CKMD.HFTRACKCTL.$$
+}
+
+function snapshotFirstTx(buf: TL.BufFrame) {
+    const addr = <u32>($R.LRFD_BUFRAM_BASE + ($R.LRFDPBE.FCFG1.$$ << 2))
+    // Eight bytes of FIFO metadata and air header, then the connected payload
+    // after the three-byte RAM header. Round up to a complete FIFO word.
+    diag_tx_fifo_count = <u8>((buf.$len + 8) >> 2)
+    if (diag_tx_fifo_count > 11) diag_tx_fifo_count = 11
+    for (const i of $range(diag_tx_fifo_count)) {
+        diag_tx_fifo_words[i] = $reg32[addr + i * 4]
+    }
+    diag_tx_access_address = $reg32[$R.LRFDPBE32_BASE + $R.LRFDPBE32_O_MDMSYNCA]
+    diag_tx_crc_seed = $reg32[$R.LRFD_BUFRAM_BASE + $R.PBE_GENERIC_RAM_O_CRCINITL] >> 8
+    diag_tx_white_init = $reg16[$R.LRFD_BUFRAM_BASE + $R.PBE_GENERIC_RAM_O_WHITEINIT]
+}
+
+function printFirstTx() {
+    printf`CC23 first TX chan=%d aa=%08x crc=%06x white=%04x wp=%d rp_after=%d\n`(
+        diag_reply_channel, diag_tx_access_address, diag_tx_crc_seed, diag_tx_white_init,
+        diag_first_tx_wp, diag_first_tx_rp)
+    for (const i of $range(diag_tx_fifo_count)) {
+        printf`CC23 TX FIFO [%d]=%08x\n`(i, diag_tx_fifo_words[i])
+    }
+    printf`CC23 RF rx_chan=%d tx_chan=%d requested_hz_hex=%08x rxhdr=%02x txhdr=%02x\n`(
+        diag_first_channel, diag_reply_channel, diag_requested_hz,
+        diag_first_rx_header, diag_first_tx_header)
+    // Index order: PLLM0, PLLM1, PRE1_PRE0, CALMMID_CALMCRS,
+    // RXIF, TXIF, DEMMISC0 (CMIXN), HFTRACKCTL.
+    for (const i of $range(8)) {
+        printf`CC23 RF [%d] rx_pre=%08x tx_done=%08x\n`(
+            i, diag_rx_frequency[i], diag_tx_frequency[i])
+    }
+    printf`CC23 time qticks rx_start=%08x rx_ok=%08x target=%08x\n`(
+        diag_first_rx_start_ticks, diag_first_rx_ok_ticks, diag_first_tx_target_ticks)
+    printf`CC23 time qticks submit_before=%08x submit_after=%08x done=%08x\n`(
+        diag_first_tx_submit_before_ticks, diag_first_tx_submit_after_ticks, diag_first_tx_done_ticks)
+    printf`CC23 delta qticks target=%d submit_before=%d submit_after=%d done=%d slack=%d cause=%04x\n`(
+        <u32>(diag_first_tx_target_ticks - diag_first_rx_ok_ticks),
+        <u32>(diag_first_tx_submit_before_ticks - diag_first_rx_ok_ticks),
+        <u32>(diag_first_tx_submit_after_ticks - diag_first_rx_ok_ticks),
+        <u32>(diag_first_tx_done_ticks - diag_first_rx_ok_ticks),
+        diag_first_tx_slack_ticks, diag_first_tx_end_cause)
+}
+
 export function disable() {
     const key = GlobalInterrupts.disable()
     TxPacket_o.cancel()
@@ -112,6 +198,10 @@ function beginEnable(notify: bool_t) {
 function hfReadyHandler() {
     if (cur_state != State.SETUP) return
     RfRegs.setup()
+    // LaunchPad DbgC is DIO1: PFUNC2 exposes LRFD7, routed to PA enable.
+    $R.LRFDDBELL.GPOSEL1.$$ = ($R.LRFDDBELL.GPOSEL1.$$ & ~$R.LRFDDBELL_GPOSEL1_SRC7_M)
+        | $R.LRFDDBELL_GPOSEL1_SRC7_RFEGPO0
+    Debug.DbgC.functionSelect($R.IOC_IOC0_PORTCFG_PFUNC2)
     // Reset RX FIFO while PBE is stopped, preserving auto-deallocation settings.
     $R.LRFDPBE.FCMD.$$ = $R.LRFDPBE_FCMD_DATA_RXFIFO_RESET >> $R.LRFDPBE_FCMD_DATA_S
     RfTrim.apply()
@@ -182,6 +272,11 @@ export function startRx(buf: TL.BufPtr, chan: u8, timeout: u16) {
     demc1be1 = (demc1be1 & ~$R.LRFDMDM_DEMC1BE1_THRESHOLDB_M) | (0x7F << $R.LRFDMDM_DEMC1BE1_THRESHOLDB_S)
     $R.LRFDMDM.DEMC1BE1.$$ = demc1be1
     RfFreq.program(Channel.getFrequency(chan))
+    if (cur_params.$$.ble_acc_adr != 0 && !diag_rx_armed) {
+        diag_requested_hz = Channel.getFrequency(chan)
+        diag_first_channel = chan
+        snapshotFrequency(diag_rx_frequency.$ptr())
+    }
     $R.LRFDDBELL.ICLR0.$$ = 0xffff_ffff
     IntrVec.NVIC_clear(e$`LRFD_IRQ0_IRQn`)
     $R.LRFDDBELL.IMASK0.$$ =
@@ -204,6 +299,12 @@ export function startRx(buf: TL.BufPtr, chan: u8, timeout: u16) {
     }
 
     $R.LRFDPBE.API.$$ = $R.PBE_GENERIC_REGDEF_API_OP_RX
+    if (cur_params.$$.ble_acc_adr != 0 && !diag_rx_armed) {
+        diag_rx_armed = true
+        diag_first_rx_start_ticks = rx_start_ticks
+        Debug.DbgA.set()
+        Debug.DbgD.set()
+    }
 
     GlobalInterrupts.restore(key)
 }
@@ -253,8 +354,22 @@ export function startTx(chan: u8) {
     IntrVec.NVIC_enable(e$`LRFD_IRQ0_IRQn`)
 
     while ($reg32[$R.LRFD_BUFRAM_BASE + $R.PBE_COMMON_RAM_O_MSGBOX] == 0) { }
+    const first_tx = tx_chained && diag_rx_seen && !diag_tx_pending
+    if (first_tx) {
+        diag_reply_channel = chan
+        diag_first_tx_header = buf[0]
+        diag_first_tx_wp = <u16>$R.LRFDPBE.TXFWP.$$
+        diag_first_tx_target_ticks = tx_start
+        snapshotFirstTx(buf)
+        diag_tx_pending = true
+    }
     $R.SYSTIM.CH2CC.$$ = tx_chained ? tx_start : $R.SYSTIM.TIME250N.$$
+    if (first_tx) diag_first_tx_submit_before_ticks = $R.SYSTIM.TIME250N.$$
     $R.LRFDPBE.API.$$ = $R.PBE_GENERIC_REGDEF_API_OP_TX
+    if (first_tx) {
+        diag_first_tx_submit_after_ticks = $R.SYSTIM.TIME250N.$$
+        diag_first_tx_slack_ticks = <i32>(tx_start - diag_first_tx_submit_after_ticks)
+    }
     tx_chained = false
     GlobalInterrupts.restore(key)
 }
@@ -290,8 +405,13 @@ export function LRFD_IRQ0_isr$$() {
                 return
             }
             rx_end_time = nowTimeUs()
-            tx_start = $R.SYSTIM.TIME250N.$$ + (TX_CHAIN_DELAY * 4)
+            const rx_ok_ticks = $R.SYSTIM.TIME250N.$$
+            tx_start = rx_ok_ticks + (TX_CHAIN_DELAY * 4)
             const connected = cur_params.$$.ble_acc_adr != 0
+            if (connected && !diag_rx_seen) {
+                diag_first_rx_ok_ticks = rx_ok_ticks
+                Debug.DbgA.clear()
+            }
             const encrypted = CryptoExchange_o.rxEncrypted()
             const rx_limit = cur_params.$$.ble_rx_max_octets
             const chain = cur_params.$$.ble_chain
@@ -309,6 +429,10 @@ export function LRFD_IRQ0_isr$$() {
                 break
             }
 
+            if (connected && !diag_rx_seen) {
+                diag_rx_seen = true
+                diag_first_rx_header = cur_rx_buf[0]
+            }
             if (encrypted) {
                 CryptoExchange_o.deferRx()
                 startTx(cur_chan)
@@ -338,6 +462,18 @@ export function LRFD_IRQ0_isr$$() {
 
             if ((mis & LRF.EventOpDone) == 0) {
                 return
+            }
+            if (diag_tx_pending) {
+                diag_first_tx_done_ticks = $R.SYSTIM.TIME250N.$$
+                diag_first_tx_end_cause = $reg16[$R.LRFD_BUFRAM_BASE + $R.PBE_COMMON_RAM_O_ENDCAUSE]
+                diag_first_tx_rp = <u16>$R.LRFDPBE.TXFRP.$$
+                Debug.DbgD.clear()
+                GlobalInterrupts.disable()
+                snapshotFrequency(diag_tx_frequency.$ptr())
+                printFirstTx()
+                while (true) {
+                    e$`asm volatile ("wfi" ::: "memory")`
+                }
             }
             if (CryptoExchange_o.completeTx()) return
             if (cur_params.$$.ble_exch_buf != $null) {

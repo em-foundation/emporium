@@ -82,6 +82,31 @@ var diag_tx_access_address: u32
 var diag_tx_crc_seed: u32
 var diag_tx_white_init: u16
 
+// RF register readbacks: before first connected RX and after first TX completes.
+// These show programmed settings, not a measurement of over-the-air frequency.
+class FrequencyReadbackWords extends $vector<u32> { $len = 8 }
+var diag_rx_frequency: FrequencyReadbackWords
+var diag_tx_frequency: FrequencyReadbackWords
+var diag_requested_hz: u32
+var diag_reply_channel: u8
+var diag_first_rx_start_ticks: u32
+var diag_first_rx_ok_ticks: u32
+var diag_first_tx_target_ticks: u32
+var diag_first_tx_submit_before_ticks: u32
+var diag_first_tx_submit_after_ticks: u32
+var diag_first_tx_done_ticks: u32
+
+function snapshotFrequency(dst: ptr_t<u32>) {
+    dst[0] = $reg32[$R.LRFDRFE32_BASE + $R.LRFDRFE32_O_PLLM0]
+    dst[1] = $reg32[$R.LRFDRFE32_BASE + $R.LRFDRFE32_O_PLLM1]
+    dst[2] = $reg32[$R.LRFDRFE32_BASE + $R.LRFDRFE32_O_PRE1_PRE0]
+    dst[3] = $reg32[$R.LRFDRFE32_BASE + $R.LRFDRFE32_O_CALMMID_CALMCRS]
+    dst[4] = $reg16[$R.LRFD_RFERAM_BASE + $R.RFE_COMMON_RAM_O_RXIF]
+    dst[5] = $reg16[$R.LRFD_RFERAM_BASE + $R.RFE_COMMON_RAM_O_TXIF]
+    dst[6] = $R.LRFDMDM.DEMMISC0.$$
+    dst[7] = $R.CKMD.HFTRACKCTL.$$
+}
+
 function snapshotFirstTx() {
     const addr = RfFifo.txFifoAddress(true)
     // Eight bytes of FIFO metadata and air header, then the connected payload
@@ -102,6 +127,25 @@ function printFirstTx() {
     for (const i of $range(diag_tx_fifo_count)) {
         printf`CC27 TX FIFO [%d]=%08x\n`(i, diag_tx_fifo_words[i])
     }
+    printf`CC27 RF rx_chan=%d tx_chan=%d requested_hz_hex=%08x rxhdr=%02x txhdr=%02x\n`(
+        diag_first_channel, diag_reply_channel, diag_requested_hz,
+        diag_first_rx_header, diag_first_tx_header)
+    // Index order: PLLM0, PLLM1, PRE1_PRE0, CALMMID_CALMCRS,
+    // RXIF, TXIF, DEMMISC0 (CMIXN), HFTRACKCTL.
+    for (const i of $range(8)) {
+        printf`CC27 RF [%d] rx_pre=%08x tx_done=%08x\n`(
+            i, diag_rx_frequency[i], diag_tx_frequency[i])
+    }
+    printf`CC27 time qticks rx_start=%08x rx_ok=%08x target=%08x\n`(
+        diag_first_rx_start_ticks, diag_first_rx_ok_ticks, diag_first_tx_target_ticks)
+    printf`CC27 time qticks submit_before=%08x submit_after=%08x done=%08x\n`(
+        diag_first_tx_submit_before_ticks, diag_first_tx_submit_after_ticks, diag_first_tx_done_ticks)
+    printf`CC27 delta qticks target=%d submit_before=%d submit_after=%d done=%d slack=%d cause=%04x\n`(
+        <u32>(diag_first_tx_target_ticks - diag_first_rx_ok_ticks),
+        <u32>(diag_first_tx_submit_before_ticks - diag_first_rx_ok_ticks),
+        <u32>(diag_first_tx_submit_after_ticks - diag_first_rx_ok_ticks),
+        <u32>(diag_first_tx_done_ticks - diag_first_rx_ok_ticks),
+        diag_first_tx_slack_ticks, diag_first_tx_end_cause)
 }
 
 function beginGattDiag(rx_ok_ticks: u32) {
@@ -236,7 +280,16 @@ export function startTx(chan: u8): void {
     // Allow PBE to accept OP_TX before its scheduled start event.
     $R.LRFDDBELL.ICLR0.$$ = $R.LRFDDBELL_ICLR0_SYSTIM0
     $R.SYSTIM.CH2CC.$$ = tx_chained ? tx_start : $R.SYSTIM.TIME250N.$$ + 400
+    if (tx_chained && cur_params.$$.ble_acc_adr != 0 && diag_tx == 0) {
+        diag_reply_channel = chan
+        diag_first_rx_ok_ticks = rx_ok_ticks
+        diag_first_tx_target_ticks = tx_start
+        diag_first_tx_submit_before_ticks = $R.SYSTIM.TIME250N.$$
+    }
     $R.LRFDPBE.API.$$ = $R.PBE_GENERIC_REGDEF_API_OP_TX
+    if (tx_chained && cur_params.$$.ble_acc_adr != 0 && diag_tx == 0) {
+        diag_first_tx_submit_after_ticks = $R.SYSTIM.TIME250N.$$
+    }
     if (tx_chained && cur_params.$$.ble_acc_adr != 0) {
         const slack_ticks = <i32>(tx_start - $R.SYSTIM.TIME250N.$$)
         if (diag_tx == 0) {
@@ -312,12 +365,14 @@ export function LRFD_IRQ0_isr$$(): void {
                 diag_tx_packet_done += 1
             }
             if (diag_tx_done == 0) {
-                diag_first_tx_end_ticks = $R.SYSTIM.TIME250N.$$ - rx_ok_ticks
+                diag_first_tx_done_ticks = $R.SYSTIM.TIME250N.$$
+                diag_first_tx_end_ticks = diag_first_tx_done_ticks - rx_ok_ticks
                 diag_first_tx_end_cause = $reg16[$R.LRFD_BUFRAM_BASE + $R.PBE_COMMON_RAM_O_ENDCAUSE]
                 diag_first_tx_rp = <u16>$R.LRFDPBE.TXFRP.$$
                 Debug.DbgD.clear()
                 // Keep the first connected exchange on the trace without starting another RX.
                 GlobalInterrupts.disable()
+                snapshotFrequency(diag_tx_frequency.$ptr())
                 printFirstTx()
                 while (true) {
                     e$`asm volatile ("wfi" ::: "memory")`
@@ -417,6 +472,10 @@ export function startRx(buf: TL.BufPtr, chan: u8, timeout: u16): void {
     $R.LRFDMDM.DEMC1BE1.$$ = dem
     $reg32[$R.LRFDRFE32_BASE + $R.LRFDRFE32_O_ATSTREF] |= $R.LRFDRFE32_ATSTREF_BIAS_M
     RfFreq.program(Channel.getFrequency(chan))
+    if (rx_connected && diag_windows == 0) {
+        diag_requested_hz = Channel.getFrequency(chan)
+        snapshotFrequency(diag_rx_frequency.$ptr())
+    }
     let tries: u32 = 0
     while ($reg16[$R.LRFD_BUFRAM_BASE + $R.PBE_COMMON_RAM_O_MSGBOX] == 0) {
         if (tries++ == 10000) {
@@ -436,6 +495,7 @@ export function startRx(buf: TL.BufPtr, chan: u8, timeout: u16): void {
     $R.LRFDPBE.API.$$ = $R.PBE_GENERIC_REGDEF_API_OP_RX
     if (rx_connected) {
         if (diag_windows == 0) {
+            diag_first_rx_start_ticks = start
             diag_first_start_us = (start - diag_connect_ticks) >> 2
             diag_first_channel = chan
         }
