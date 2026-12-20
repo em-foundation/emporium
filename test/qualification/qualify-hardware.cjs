@@ -1,15 +1,24 @@
 #!/usr/bin/env node
 'use strict';
-// Linux-only, 16-case nRF52 DK runtime qualification. Run from test/qualification/ in EM•porium.
-// No third-party dependencies; one intended physical programming probe only.
+// Linux-only registered-board runtime qualification. No third-party dependencies.
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { spawn, spawnSync } = require('node:child_process');
 const { setTimeout: delay } = require('node:timers/promises');
-const BOARD = 'nordic.nrf52://NRF52_DK';
-const DISTRO = 'nordic.nrf52://nordic.distro.nrf52';
-const SETUP = 'nordic.nrf52://flash-llvm';
+const LOADERS = Object.freeze({
+  'nordic.nrf52://NRF52_DK': { type: 'jlink', distro: 'nordic.nrf52://nordic.distro.nrf52',
+    file: '../nordic.nrf52/nordic.distro.nrf52/jlink-cmds',
+    commands: ['EoE 1','Device NRF52832_XXAA','SelectInterface SWD','Speed 4000','Halt',
+      ...['40000924','40000934','40000944','40000954','40000964','40000974'].map(a=>'w4 '+a+', 00000003'),
+      'Erase','LoadFile .out/main.out.hex','Reset','Go','Exit'] },
+  'nordic.nrf54://NRF54L15_DK': { type: 'jlink', distro: 'nordic.nrf54://nordic.distro.nrf54',
+    file: '../nordic.nrf54/nordic.distro.nrf54/jlink-cmds',
+    commands: ['Device nRF54L15_M33','SelectInterface SWD','Speed 4000','Halt','Erase',
+      'LoadFile .out/main.out.hex','Reset','Go','Exit'] },
+  'ti.cc23xx://LP_EM_CC2340R5': { type: 'xds110', distro: 'ti.cc23xx://ti.distro.cc23xx',
+    file: '../ti.cc23xx/ti.distro.cc23xx/CC2340R5.ccxml' },
+});
 const BAUD = 115200;
 // Conservative initial capture windows, measured AFTER the programming tool exits.
 // Capture also runs throughout loading, and never strips post-load bytes.
@@ -106,7 +115,7 @@ function reportCount(buf, c) {
     /^\d+T\d\d:\d\d:\d\d\.\d{3} hello world \d+$/.test(l) :
     /^\d+T\d\d:\d\d:\d\d\.\d{3} Print tick \{.*\}$/.test(l)).length;
 }
-async function captureLoad(port, cli, cwd, dir, env, c, sot) {
+async function captureLoad(port, loader, cwd, dir, env, c, sot, beforeLoad) {
   let fd, before, out, pending, captureError = null;
   let load = null, bytes = 0, discarded = 0;
   const postLoadCaptureMs = c.postLoadCaptureMs;
@@ -122,9 +131,11 @@ async function captureLoad(port, cli, cwd, dir, env, c, sot) {
     // Preserve stale traffic from a previously running continuous example.
     // The fresh SOT must occur in the post-command capture, not in preload.bin.
     await delay(100);
+    beforeLoad();
+    // Drain any traffic received during native probe validation before programming.
     discarded += drain(fd, before, LIMIT - discarded);
     fs.closeSync(before); before = undefined;
-    pending = runCli(cli, ['load'], cwd, path.join(dir, 'load.log'), env, 60);
+    pending = runCli(loader.exe, loader.args, loader.cwd, path.join(dir, 'load.log'), env, 60);
     pending.then(r => { load = r; }, e => { captureError = e; });
     let end = null, settled = null, observedReports = 0, changed = -1;
     let stopReason = 'deadline';
@@ -162,35 +173,128 @@ async function captureLoad(port, cli, cwd, dir, env, c, sot) {
   }
 }
 function args(argv) {
-  const o = { root: path.resolve(__dirname, '../..'), port: null, confirm: false, ids: [] };
+  const o = { root: path.resolve(__dirname, '../..'), config: null, boards: [], all: false, confirm: false, ids: [] };
   if (argv.length === 1 && argv[0] === '--help') {
-    console.log('Usage: qualify-hardware.cjs --port /dev/serial/by-id/... --confirm-flash [--case ID ...] [--root REPO]\nDefault: all 16 nRF52 DK cases. --list: display cases. Only one intended programming probe may be connected.');
+    console.log('Usage: qualify-hardware.cjs (--all | --board NAME [--board NAME ...]) --confirm-flash [--case ID ...] [--config FILE] [--root REPO]\nDefault: all 16 cases per selected board. NRF54L15_DK limited to HelloP pending issue #38. --list displays cases.');
     return null;
   }
   if (argv.length === 1 && argv[0] === '--list') {
-    for (const [id,p] of Object.entries(POLICY)) console.log(id + ' | ' + p.kind + ' | ' + p.postLoadCaptureMs + ' ms after load' + (p.requiredReports ? ' (stop after '+p.requiredReports+' reports)' : ''));
+    for (const [id,p] of Object.entries(POLICY)) console.log(id+' | '+p.kind+' | '+p.postLoadCaptureMs+' ms after load'+(p.requiredReports?' (stop after '+p.requiredReports+' reports)':''));
     return null;
   }
-  for (let i = 0; i < argv.length; ++i) {
-    const a = argv[i];
-    if (a === '--confirm-flash') { o.confirm = true; continue; }
-    check(['--port','--root','--case'].includes(a), 'Unknown option ' + a);
-    const v = argv[++i]; check(v && !v.startsWith('--'), 'Missing value for ' + a);
-    if (a === '--port') o.port = v;
-    else if (a === '--root') o.root = path.resolve(v);
-    else {
-      check(Object.hasOwn(POLICY,v), 'Unknown case ' + v);
-      check(!o.ids.includes(v), 'Duplicate case ' + v); o.ids.push(v);
-    }
+  for (let i=0; i<argv.length; ++i) {
+    const a=argv[i];
+    if (a==='--confirm-flash') { o.confirm=true; continue; }
+    if (a==='--all') { o.all=true; continue; }
+    check(['--root','--case','--board','--config'].includes(a), 'Unknown option '+a);
+    const v=argv[++i]; check(v && !v.startsWith('--'), 'Missing value for '+a);
+    if (a==='--root') o.root=path.resolve(v);
+    else if (a==='--config') o.config=path.resolve(v);
+    else if (a==='--board') { check(!o.boards.includes(v),'Duplicate board selector'); o.boards.push(v); }
+    else { check(Object.hasOwn(POLICY,v) && !o.ids.includes(v),'Unknown or duplicate case '+v); o.ids.push(v); }
   }
-  check(o.confirm && o.port, 'Specify --port and --confirm-flash; connect only the intended programming probe');
+  check(o.confirm && (o.all !== Boolean(o.boards.length)), 'Specify --all OR --board, plus --confirm-flash');
   return o;
+}
+function discover(root, config, env) {
+  const script=path.join(root,'test/qualification/discover-hardware.cjs');
+  const p=spawnSync(process.execPath,[script,'--json',...(config?['--config',config]:[])],
+    {cwd:root,env,encoding:'utf8',timeout:30000});
+  check(!p.error && [0,1].includes(p.status),'Hardware discovery failed: '+(p.error||p.stderr||p.status));
+  const inventory=JSON.parse(p.stdout);
+  check(inventory.schemaVersion===1 && inventory.registrationLoaded && Array.isArray(inventory.boards),
+    'Registered hardware inventory required');
+  return inventory;
+}
+function findXdsdfu(dir) {
+  // Use the installed TI tool (not a system binary); refuse multiple candidates.
+  const p=spawnSync('find',['-L',dir,'-type','f','-name','xdsdfu','-print0'],{encoding:'utf8',timeout:15000});
+  check(!p.error && p.status===0,'Cannot locate provisioned xdsdfu');
+  const candidates=[...new Set(p.stdout.split('\0').filter(Boolean).map(x=>fs.realpathSync(x)))];
+  check(candidates.length===1,'Expected precisely one provisioned xdsdfu; found '+candidates.length);
+  return candidates[0];
+}
+function prepareLoader(root, workspace, props, b, dir) {
+  const spec=LOADERS[b.board], tools=path.join(root,'tools'), gen=path.join(workspace,'.emscript');
+  check(spec && spec.type===b.probeType,'Unsupported board/probe combination');
+  check(props['em.build.ToolsHome']===tools,'Unexpected ToolsHome; refusing to load');
+  const exe=path.join(tools,spec.type==='jlink'?'segger-jlink/JLinkExe':'ti-uniflash/dslite-Cortex_M0P.sh');
+  const generated=fs.readFileSync(path.join(gen,'load.sh'),'utf8').trim();
+  const expected=exe+(spec.type==='jlink'?' -CommandFile '+spec.file:' -c '+spec.file+' .out/main.out');
+  check(generated===expected,'Generated load.sh differs from vetted template; refusing to load: '+generated);
+  const source=path.resolve(gen,spec.file);
+  fs.copyFileSync(path.join(gen,'load.sh'),path.join(dir,'generated-load.sh'));
+  fs.copyFileSync(source,path.join(dir,spec.type==='jlink'?'jlink-cmds':'CC2340R5.ccxml'));
+  fs.accessSync(exe,fs.constants.X_OK);
+  if (spec.type==='jlink') {
+    const commands=fs.readFileSync(source,'utf8').split(/\r?\n/).map(l=>l.trim()).filter(Boolean);
+    check(JSON.stringify(commands)===JSON.stringify(spec.commands),'J-Link command file has changed; refusing to load');
+    check(/^\d+$/.test(b.probeSerial),'Invalid J-Link serial');
+    return { exe, cwd:gen, source, sourceSha256:sha(source), type:spec.type,
+      args:['-NoGui','1','-ExitOnError','1','-AutoConnect','0','-SelectEmuBySN',b.probeSerial,'-CommandFile',spec.file] };
+  }
+  // TI is permitted only when native enumeration proves there is one XDS110.
+  // No attempt to guess CCXML serial-selection syntax in this pilot.
+  return {exe,cwd:gen,source,sourceSha256:sha(source),type:spec.type,
+    xdsdfu:findXdsdfu(path.join(tools,'ti-uniflash')),args:['-c',spec.file,'.out/main.out']};
+}
+// Optional informational evidence only: missing version strings never turn
+// an otherwise valid qualification into a failure. Keep the raw logs as well.
+function readProbeProvenance(type, log, physicalProbeModel=null) {
+  const clean=log.replace(/\x1b\[[0-?]*[ -/]*[@-~]/g,'');
+  const pick=re=>clean.match(re)?.[1]?.trim()||null;
+  if(type==='jlink') {
+    const firmware=pick(/^Firmware:[ \t]*([^\r\n]+)/m);
+    return { physicalProbeModel, reportedModel:firmware?.split(/\s+compiled\s+/i)[0]||null,
+      firmwareDescription:firmware, firmwareVersion:null,
+      firmwareBuild:firmware?.match(/\s+compiled\s+(.+)$/i)?.[1]||null,
+      hardwareVersion:pick(/^Hardware version:[ \t]*([^\r\n]+)/m),
+      programmerSoftwareVersion:pick(/^SEGGER J-Link Commander[ \t]+V?([^\s]+)/m),
+      dllVersion:pick(/^DLL version[ \t]+V?([^\s,]+)/m) };
+  }
+  return { physicalProbeModel, reportedModel:pick(/^Device Name:[ \t]*([^\r\n]+)/m),
+    firmwareDescription:null, firmwareVersion:pick(/^Version:[ \t]*([^\r\n]+)/m),
+    firmwareBuild:null, hardwareVersion:null, programmerSoftwareVersion:null, dllVersion:null };
+}
+function readProgrammerVersion(type, log) {
+  if(type==='jlink') return readProbeProvenance(type,log).programmerSoftwareVersion;
+  // DSLite version is not always printed; do not infer it from probe firmware.
+  return log.match(/\b(?:DSLite|UniFlash)(?:\s+version|\s+v)\s*[:=]?\s*(\d+(?:\.\d+)+)/i)?.[1]||null;
+}
+function preflight(root, config, b, loader, dir, env) {
+  const current=discover(root,config,env).boards.filter(x=>x.probeType===b.probeType && x.probeSerial===b.probeSerial);
+  check(current.length===1 && current[0].status==='FOUND' && current[0].board===b.board &&
+    current[0].port===b.port && current[0].resolvedPort===b.resolvedPort && current[0].usbId===b.usbId,
+    'Board/serial identity changed since discovery');
+  check(sha(loader.source)===loader.sourceSha256,'Programmer configuration changed');
+  const exe=loader.type==='jlink'?loader.exe:loader.xdsdfu;
+  const args=loader.type==='jlink'?['-NoGui','1','-AutoConnect','0','-SelectEmuBySN',b.probeSerial]:['-e'];
+  const p=spawnSync(exe,args,{cwd:loader.cwd,env,encoding:'utf8',timeout:20000,
+    input:loader.type==='jlink'?'ShowEmuList USB\nExit\n':undefined});
+  const log=(p.stdout||'')+'\n'+(p.stderr||'');
+  fs.writeFileSync(path.join(dir,'probe-preflight.log'),log);
+  check(!p.error && p.status===0,'Native programmer enumeration failed');
+  if (loader.type==='jlink') {
+    const selected=log.match(/^S\/N:\s*(\d+)\s*$/m);
+    check(selected && selected[1]===b.probeSerial,'J-Link did not confirm selected probe');
+    const seen=[...log.matchAll(/Serial number:\s*(\d+),/g)].map(m=>m[1]);
+    check(seen.filter(x=>x===b.probeSerial).length===1,'J-Link enumeration did not uniquely identify requested serial');
+  } else {
+    const count=log.match(/Found\s+(\d+)\s+device(?:s)?\./i);
+    const ids=[...log.matchAll(/^Serial Num:\s*(\S+)\s*$/gm)].map(m=>m[1]);
+    check(count && count[1]==='1' && ids.length===1 && ids[0]===b.probeSerial && /^Mode:\s*Runtime\s*$/m.test(log),
+      'TI pilot requires exactly one XDS110 in runtime mode matching registration');
+  }
+  check(fs.realpathSync(b.port)===b.resolvedPort,'Serial device changed during preflight');
+  return readProbeProvenance(loader.type,log,b.physicalProbeModel||null);
 }
 function summarize(results) {
   return Object.fromEntries(['PASS','FAIL','ERROR','SKIP','NOT_RUN'].map(k => [k, results.filter(r=>r.status===k).length]));
 }
 async function runCase(c, result, ctx) {
-  const { workspace, cli, port, actualPort, env, dir, analyze, sot, checkpoint } = ctx;
+  const { root, config, workspace, cli, board, env, dir, analyze, sot, checkpoint } = ctx;
+  const { port, resolvedPort: actualPort, board: BOARD, setup: SETUP } = board;
+  const DISTRO = LOADERS[BOARD].distro;
   const resultPath = path.join(dir, 'case-result.json');
   function saveCase() { save(resultPath, result); checkpoint(); }
   try {
@@ -199,6 +303,7 @@ async function runCase(c, result, ctx) {
     const elf = path.join(gen, '.out/main.out');
     // Only the previous generated images are removed. Never flash a stale image.
     fs.rmSync(hex, { force: true }); fs.rmSync(elf, { force: true });
+    fs.rmSync(path.join(gen,"load.sh"), { force:true });
     const buildLog = path.join(dir, 'build.log');
     result.build = await runCli(cli, ['build', '-u', c.unit, '-B', BOARD, '-S', SETUP], workspace, buildLog, env, 120);
     saveCase();
@@ -215,7 +320,7 @@ async function runCase(c, result, ctx) {
     const props = JSON.parse(fs.readFileSync(path.join(gen, 'props.json'), 'utf8'));
     save(path.join(dir, 'props.json'), props);
     fs.writeFileSync(path.join(dir, 'BOARD.txt'), binding + '\n');
-    check(header && header[1] === program && [BOARD, 'NRF52_DK'].includes(header[2]) && header[3] === SETUP, 'Build header mismatch; refusing to load');
+    check(header && header[1] === program && [BOARD, BOARD.split('://')[1]].includes(header[2]) && header[3] === SETUP, 'Build header mismatch; refusing to load');
     check(binding === BOARD && props['em.lang.BoardKind'] === BOARD && props['em.lang.Distro'] === DISTRO &&
       props['em.lang.SetupExtends'] === SETUP && props['em.lang.Prog'] === program, 'Board/setup/program mismatch; refusing to load');
     check(image, 'Missing size/signature data; refusing to load');
@@ -225,8 +330,16 @@ async function runCase(c, result, ctx) {
     fs.copyFileSync(hex, path.join(dir, 'main.out.hex'), fs.constants.COPYFILE_EXCL);
     saveCase();
     check(fs.realpathSync(port) === actualPort, 'Serial port changed; refusing to load');
-    console.log('Build verified; loading ' + c.id + ' (post-load capture ' + c.postLoadCaptureMs/1000 + 's)');
-    result.capture = await captureLoad(port, cli, workspace, dir, env, c, sot);
+    const loader=prepareLoader(root,workspace,props,board,dir);
+    result.loader={ exe:loader.exe, args:loader.args, cwd:loader.cwd,
+      configSha256:loader.sourceSha256, selection:loader.type==='jlink'?'explicit-serial':'single-probe-fail-closed' };
+    saveCase();
+    console.log('Build verified; loading '+BOARD+' '+c.id+' via '+board.probeSerial);
+    result.capture = await captureLoad(port,loader,workspace,dir,env,c,sot,()=>{
+      result.probeProvenance=preflight(root,config,board,loader,dir,env);
+      saveCase();
+      check(sha(hex)===result.image.hexSha256 && sha(elf)===result.image.elfSha256,'Image changed before load');
+    });
     const load = result.capture.load;
     check(fs.realpathSync(port) === actualPort, 'Serial device changed or disconnected during capture');
     saveCase();
@@ -236,8 +349,11 @@ async function runCase(c, result, ctx) {
       return result.status === 'FAIL' ? 1 : 2;
     }
     const log = fs.readFileSync(path.join(dir, 'load.log'), 'utf8').replace(/\x1b\[[0-?]*[ -/]*[@-~]/g, '');
-    const loadHeader = log.match(/^\s*loading '([^']+)' for '([^']+)' with setup '([^']+)'/m);
-    check(loadHeader && loadHeader[1] === program && [BOARD, 'NRF52_DK'].includes(loadHeader[2]) && loadHeader[3] === SETUP, 'Load header mismatch');
+    result.probeProvenance.programmerSoftwareVersion=readProgrammerVersion(loader.type,log)||result.probeProvenance.programmerSoftwareVersion;
+    if (loader.type==='jlink') {
+      const selected=log.match(/^S\/N:\s*(\d+)\s*$/m);
+      check(selected && selected[1]===board.probeSerial,'Programmer log did not confirm selected J-Link serial');
+    }
     check(sha(hex) === result.image.hexSha256 && sha(elf) === result.image.elfSha256, 'Image changed during load');
     try {
       check(result.capture.framingOffset >= 0, 'Missing fresh SOT');
@@ -256,62 +372,72 @@ async function runCase(c, result, ctx) {
 async function main(argv) {
   const o = args(argv); if (!o) return 0;
   check(process.platform === 'linux', 'Linux only in this version');
-  const port = path.resolve(o.port), actualPort = fs.realpathSync(port);
-  check(fs.statSync(actualPort).isCharacterDevice(), 'Port is not a character device');
-  const root = o.root, workspace = path.join(root, 'workspace');
-  const qual = path.join(root, 'test/qualification'), output = path.join(qual, 'results');
-  const cli = path.join(root, 'node_modules/.bin/emscript');
-  const verifier = path.join(qual, 'qualify-runtime.cjs');
-  const { cases, analyze, SOT: sot } = require(verifier);
-  check(Buffer.isBuffer(sot) && sot.equals(Buffer.from([0,0,...Array(13).fill(3)])),
-    'Verifier startup framing changed');
-  const selected = (o.ids.length ? o.ids : Object.keys(POLICY)).map(id => {
-    const c = cases.find(c => c.id === id);
-    check(c?.kind === POLICY[id].kind, 'Missing or changed verifier case ' + id);
-    return { ...c, ...POLICY[id] };
+  const root=o.root, workspace=path.join(root,'workspace');
+  const qual=path.join(root,'test/qualification'), output=path.join(qual,'results');
+  const cli=path.join(root,'node_modules/.bin/emscript');
+  const verifier=path.join(qual,'qualify-runtime.cjs');
+  const {cases,analyze,SOT:sot}=require(verifier);
+  check(Buffer.isBuffer(sot) && sot.equals(Buffer.from([0,0,...Array(13).fill(3)])), 'Verifier startup framing changed');
+  const selected=(o.ids.length?o.ids:Object.keys(POLICY)).map(id=>{
+    const c=cases.find(c=>c.id===id);
+    check(c?.kind===POLICY[id].kind,'Missing or changed verifier case '+id);
+    return {...c,...POLICY[id]};
   });
-  git(root, ['check-ignore', '-q', '--', 'test/qualification/results/probe']);
-  check(!git(root, ['ls-files', '--', 'test/qualification/results']), 'Output contains tracked files');
-  fs.accessSync(cli, fs.constants.X_OK);
-  fs.mkdirSync(output, { recursive: true });
+  git(root,['check-ignore','-q','--','test/qualification/results/probe']);
+  check(!git(root,['ls-files','--','test/qualification/results']), 'Output contains tracked files');
+  fs.accessSync(cli,fs.constants.X_OK);
+  fs.mkdirSync(output,{recursive:true});
   const lock = path.join(output, '.qualify.lock');
   fs.mkdirSync(lock);
   const env = { ...process.env }; delete env.WOKWI_CLI_TOKEN;
   let run, resultPath;
   try {
     fs.writeFileSync(path.join(lock, 'owner.json'), JSON.stringify({ pid: process.pid, mode: 'hardware', startedAt: now() }));
-    const dir = fs.mkdtempSync(path.join(output, 'hardware-' + now().replace(/[:.]/g, '-') + '-'));
-    resultPath = path.join(dir, 'hardware-results.json');
-    run = { schemaVersion: 2, mode: 'hardware-runtime', board: BOARD, setup: SETUP,
-      port, resolvedPort: actualPort, baud: BAUD, startedAt: now(),
-      revision: git(root, ['rev-parse', 'HEAD']), branch: git(root, ['rev-parse', '--abbrev-ref', 'HEAD']),
-      gitStatusBefore: git(root, ['status', '--porcelain']), nodeVersion: process.version,
-      emscriptVersion: command(cli, ['--version'], workspace, env), cliSha256: sha(cli),
-      packageLockSha256: sha(path.join(root, 'package-lock.json')), verifierSha256: sha(verifier),
-      utilitySha256: sha(__filename), selectedCases: selected.map(c=>({id:c.id,unit:c.unit,kind:c.kind,postLoadCaptureMs:c.postLoadCaptureMs,requiredReports:c.requiredReports||null})),
-      results: selected.map(c=>({id:c.id, unit:c.unit, kind:c.kind, postLoadCaptureMs:c.postLoadCaptureMs, requiredReports:c.requiredReports||null, status:'NOT_RUN',reason:'Pending'})) };
-    const checkpoint = () => { run.summary = summarize(run.results); save(resultPath, run); };
+    const inventory=discover(root,o.config,env);
+    const registered=inventory.boards.filter(b=>b.board);
+    const boards=o.all?registered:o.boards.map(name=>{
+      const matches=registered.filter(b=>b.board===name||b.board.split('://')[1]===name);
+      check(matches.length===1,'No uniquely selected registered board: '+name);
+      return matches[0];
+    });
+    check(boards.length>0,'No selected registered boards');
+    check(new Set(boards.map(b=>b.probeType+':'+b.probeSerial)).size===boards.length,'Duplicate selected probe');
+    check(!boards.some(b=>b.board==='nordic.nrf54://NRF54L15_DK')||selected.every(c=>c.id==='HelloP'),
+      'nRF54 full matrix deferred pending issue #38; select only HelloP on that board or exclude it');
+    check(boards.every(b=>b.status==='FOUND' && LOADERS[b.board] && b.setup===b.board.split('://')[0]+'://flash-llvm'),
+      'Every selected board must be FOUND and supported before any flash');
+    const dir=fs.mkdtempSync(path.join(output,'hardware-'+now().replace(/[:.]/g,'-')+'-'));
+    resultPath=path.join(dir,'hardware-results.json');
+    const jobs=boards.flatMap(b=>selected.map(c=>({b,c})));
+    run={schemaVersion:3,mode:'hardware-multiboard-runtime',inventory,baud:BAUD,startedAt:now(),
+      revision:git(root,['rev-parse','HEAD']),branch:git(root,['rev-parse','--abbrev-ref','HEAD']),
+      gitStatusBefore:git(root,['status','--porcelain']),nodeVersion:process.version,
+      emscriptVersion:command(cli,['--version'],workspace,env),cliSha256:sha(cli),
+      packageLockSha256:sha(path.join(root,'package-lock.json')),verifierSha256:sha(verifier),utilitySha256:sha(__filename),
+      discoverySha256:sha(path.join(qual,'discover-hardware.cjs')),
+      results:jobs.map(({b,c})=>({board:b.board,setup:b.setup,probeType:b.probeType,probeSerial:b.probeSerial,
+        port:b.port,resolvedPort:b.resolvedPort,consoleInterface:b.consoleInterface||null,id:c.id,unit:c.unit,kind:c.kind,postLoadCaptureMs:c.postLoadCaptureMs,requiredReports:c.requiredReports||null,
+        status:'NOT_RUN',reason:'Pending'}))};
+    const checkpoint=()=>{run.summary=summarize(run.results);save(resultPath,run);};
     checkpoint();
-    console.log('Hardware results: ' + dir);
-    let stop = false;
-    for (let i=0;i<selected.length;i++) {
-      const c=selected[i], result=run.results[i];
-      if (stop) { result.reason='Not executed after earlier infrastructure error'; checkpoint(); console.log('NOT_RUN '+c.id+' | '+result.reason); continue; }
-      console.log('Running '+c.id);
-      const cd=path.join(dir,c.id); fs.mkdirSync(cd);
-      result.startedAt=now(); result.status='ERROR'; result.reason='Incomplete';
-      await runCase(c,result,{workspace,cli,port,actualPort,env,dir:cd,analyze,sot,checkpoint});
-      console.log(result.status+' '+c.id+(result.reason?' | '+result.reason:''));
-      // Ordinary compiler/verification failures may continue. Do not flash again
-      // after infrastructure/binding errors, load failures or changed port identity.
-      if(result.status==='ERROR' || (result.capture && result.capture.load.exitCode!==0)) stop=true;
+    console.log('Hardware results: '+dir);
+    let stop=false;
+    for(let i=0;i<jobs.length;i++){
+      const {b,c}=jobs[i],result=run.results[i];
+      if(stop){result.reason='Not executed after earlier infrastructure or loading error';checkpoint();console.log('NOT_RUN '+b.board+' '+c.id);continue;}
+      console.log('Running '+b.board+' '+c.id+' via '+b.probeSerial);
+      const cd=path.join(dir,b.board.split('://')[1]+'-'+b.probeSerial,c.id);fs.mkdirSync(cd,{recursive:true});
+      result.startedAt=now();result.status='ERROR';result.reason='Incomplete';
+      await runCase(c,result,{root,config:o.config,workspace,cli,board:b,env,dir:cd,analyze,sot,checkpoint});
+      console.log(result.status+' '+b.board+' '+c.id+(result.reason?' | '+result.reason:''));
+      if(result.status==='ERROR'||(result.capture&&result.capture.load.exitCode!==0)) stop=true;
     }
     run.finishedAt=now();
     run.gitStatusAfter=git(root,['status','--porcelain']);
     run.exitCode=run.summary.ERROR||run.summary.NOT_RUN?2:run.summary.FAIL?1:0;
     checkpoint();
-    const md=['# nRF52 DK hardware runtime qualification','','Revision: '+run.revision,'','| Case | Status | Detail |','|---|---|---|',
-      ...run.results.map(r=>'| '+r.id+' | '+r.status+' | '+(r.reason|| (r.verification?.metrics?.timing?'Mean interval '+r.verification.metrics.timing.meanMs.toFixed(2)+' ms':r.verification?.metrics?.usecs?'CoreMark '+r.verification.metrics.usecs+' us':'Verified console ('+r.verification?.bytes+' bytes)')).replace(/[|\r\n]/g,' ')+' |'),
+    const md=['# Multi-board hardware runtime qualification','','Revision: '+run.revision,'','| Board | Case | Status | Detail |','|---|---|---|---|',
+      ...run.results.map(r=>'| '+r.board+' | '+r.id+' | '+r.status+' | '+(r.reason|| (r.verification?.metrics?.timing?'Mean interval '+r.verification.metrics.timing.meanMs.toFixed(2)+' ms':r.verification?.metrics?.usecs?'CoreMark '+r.verification.metrics.usecs+' us':'Verified console ('+r.verification?.bytes+' bytes)')).replace(/[|\r\n]/g,' ')+' |'),
       '', 'Summary: '+JSON.stringify(run.summary),''];
     fs.writeFileSync(path.join(dir,'hardware-summary.md'),md.join('\n'));
     console.log(JSON.stringify(run.summary)); console.log('Saved: '+resultPath);
@@ -320,4 +446,5 @@ async function main(argv) {
 }
 if (require.main === module) main(process.argv.slice(2)).then(code=>{ process.exitCode=code; })
   .catch(e=>{ console.error('Hardware qualification error: '+e.message); process.exitCode=2; });
-module.exports={captureLoad};
+module.exports={captureLoad,prepareLoader,preflight,args,readProbeProvenance,readProgrammerVersion};
+
