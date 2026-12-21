@@ -191,3 +191,116 @@ test('nRF54 loader permits only the merged pin-reset sequence',t=>{
     assert.throws(prepare,/J-Link command file has changed/);
   }
 });
+
+
+const { selectXdsConfig, selectXdsProbe, checkLoaderConfig, checkXdsDriverSerial } = require('./qualify-hardware.cjs');
+const tiBoard='ti.cc23xx://LP_EM_CC2340R5';
+const tiFile='../ti.cc23xx/ti.distro.cc23xx/CC2340R5.ccxml';
+const template=fs.readFileSync(path.join(__dirname,'../../workspace/ti.cc23xx/ti.distro.cc23xx/CC2340R5.ccxml'),'utf8');
+const nativeDevice=(i,id,version='3.0.0.38',mode='Runtime',pid='bef3')=>[
+  '<<<< Device '+i+' >>>>','VID: 0x0451    PID: 0x'+pid,
+  'Device Name:   XDS110 Embed with CMSIS-DAP','Version:       '+version,
+  'Manufacturer:  Texas Instruments','Serial Num:    '+id,'Mode:          '+mode,'Configuration: Standard'
+].join('\n');
+const nativeLog=(...records)=>records.join('\n\n')+'\n\nFound '+records.length+(records.length===1?' device.':' devices.')+'\n';
+test('native XDS110 selection uses requested device record irrespective of order',()=>{
+  const a=nativeDevice(0,'L200ABCD','3.0.0.13'),b=nativeDevice(1,'L400ABCD');
+  for(const log of [nativeLog(a,b),nativeLog(b,a).replace(/\n/g,'\r\n')]){
+    const s=selectXdsProbe(log,'L400ABCD','0451:bef3');
+    assert.equal(s.count,2);
+    assert.equal(s.serial,'L400ABCD');
+    assert.equal(readProbeProvenance('xds110',s.block).firmwareVersion,'3.0.0.38');
+    assert.equal(readProbeProvenance('xds110',selectXdsProbe(log,'L200ABCD','0451:bef3').block).firmwareVersion,'3.0.0.13');
+  }
+  assert.equal(selectXdsProbe(nativeLog(b),'L400ABCD','0451:bef3').count,1);
+});
+test('native XDS110 selection rejects missing, duplicate, wrong mode, wrong USB ID and incomplete inventory',()=>{
+  const a=nativeDevice(0,'L200ABCD'),b=nativeDevice(1,'L400ABCD');
+  for(const log of [
+    nativeLog(a),nativeLog(a,nativeDevice(1,'L200ABCD')),nativeLog(b,nativeDevice(0,'L400ABCD')),
+    nativeLog(a,nativeDevice(1,'L400ABCD','3.0.0.38','DFU')),
+    nativeLog(a,nativeDevice(1,'L400ABCD','3.0.0.38','Runtime','bef4')),
+    nativeLog(a,b).replace('Found 2 devices.','Found 3 devices.'),
+    nativeLog(a,b).replace('Serial Num:    L400ABCD',''),
+    nativeLog(a,b).replace('<<<< Device 1 >>>>','<<<< Device 0 >>>>'),
+    nativeLog(a,b).replace('Found 2 devices.','')
+  ])assert.throws(()=>selectXdsProbe(log,'L400ABCD','0451:bef3'));
+  // A spare in DFU mode does not transfer its mode to the selected runtime probe.
+  assert.equal(selectXdsProbe(nativeLog(nativeDevice(0,'L200ABCD','3.0.0.13','DFU'),b),'L400ABCD','0451:bef3').mode,'Runtime');
+});
+test('TI CCXML insertion preserves original configuration and rejects ambiguity',()=>{
+  const chosen=selectXdsConfig(template,'L400ABCD');
+  assert.match(chosen,/<property Type="choicelist" Value="1" id="Debug Probe Selection">/);
+  assert.match(chosen,/<choice Name="Select by serial number" value="0">/);
+  assert.match(chosen,/<property Type="stringfield" Value="L400ABCD" id="-- Enter the serial number"\/>/);
+  assert.ok(chosen.indexOf('Debug Probe Selection')>chosen.indexOf('tixds510sec_ap.xml'));
+  assert.ok(chosen.indexOf('Debug Probe Selection')<chosen.indexOf('Power Selection'));
+  assert.equal(chosen.replace(/<property Type="choicelist" Value="1" id="Debug Probe Selection">[\s\S]*?<\/property>\s*/,''),
+    template);
+  for(const bad of ['short','<badXML>','L400 ABC','L400ABCD\n'])assert.throws(()=>selectXdsConfig(template,bad),/Invalid XDS110 serial/);
+  for(const bad of [chosen,template.replace('Power Selection','Other'),template.replace('Power Selection','SEPK.POD_SERIAL'),
+    template.replace('<platform ','<connection id="extra"><platform ')])assert.throws(()=>selectXdsConfig(bad,'L400ABCD'));
+});
+test('TI loader uses case-local selected configuration, hashes it, and keeps original',t=>{
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),'ti-loader-'));
+  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+  const workspace=path.join(root,'workspace'),gen=path.join(workspace,'.emscript');
+  const tools=path.join(root,'tools'),exe=path.join(tools,'ti-uniflash/dslite-Cortex_M0P.sh');
+  const source=path.resolve(gen,tiFile),dir=path.join(root,'out');
+  for(const d of [gen,path.dirname(exe),path.dirname(source),dir])fs.mkdirSync(d,{recursive:true});
+  fs.writeFileSync(exe,'',{mode:0o700});
+  fs.writeFileSync(path.join(path.dirname(exe),'xdsdfu'),'');
+  fs.writeFileSync(path.join(gen,'load.sh'),exe+' -c '+tiFile+' .out/main.out');
+  fs.writeFileSync(source,template);
+  const board={board:tiBoard,probeType:'xds110',probeSerial:'L400ABCD'};
+  const loader=prepareLoader(root,workspace,{'em.build.ToolsHome':tools},board,dir);
+  assert.deepEqual(loader.args,['-c',path.join(dir,'CC2340R5-selected.ccxml'),'--log',path.join(dir,'dslite-detail.log'),'.out/main.out']);
+  assert.equal(fs.readFileSync(source,'utf8'),template);
+  assert.equal(fs.readFileSync(path.join(dir,'CC2340R5.ccxml'),'utf8'),template);
+  assert.equal(fs.readFileSync(loader.effectiveConfig,'utf8'),selectXdsConfig(template,board.probeSerial));
+  checkLoaderConfig(loader);
+  fs.appendFileSync(loader.effectiveConfig,'\n');
+  assert.throws(()=>checkLoaderConfig(loader),/Serial-selected TI configuration changed/);
+  fs.writeFileSync(loader.effectiveConfig,selectXdsConfig(template,board.probeSerial));
+  fs.appendFileSync(source,'\n');
+  assert.throws(()=>checkLoaderConfig(loader),/Programmer configuration changed/);
+});
+test('DSLite detailed log must confirm successful assignment of requested serial only',()=>{
+  const log=(serial,accepted=1)=>[
+    '0x123 94 3 GTI C: JTAGData_AddVariableEx( 0x456, SEPK.POD_SERIAL, '+serial+' )',
+    '0x123 94 3 GTI R: JTAGData_AddVariableEx( 0x456, SEPK.POD_SERIAL, '+serial+' ) = '+accepted
+  ].join('\n');
+  checkXdsDriverSerial(log('L400ABCD'),'L400ABCD');
+  for(const bad of ['',log('L200ABCD'),log('L400ABCD',0),log('L400ABCD')+'\n'+log('L200ABCD')])
+    assert.throws(()=>checkXdsDriverSerial(bad,'L400ABCD'),/DSLite log did not confirm/);
+});
+test('two registered TI probes can be selected by default without selecting a spare',()=>{
+  const make=probeSerial=>({board:tiBoard,probeSerial,probeType:'xds110',status:'FOUND',setup:'ti.cc23xx://flash-llvm'});
+  const a=make('L400ABCD'),b=make('L200ABCD');
+  const inventory={boards:[a,b,{status:'UNREGISTERED',probeSerial:'L300ABCD',probeType:'xds110'}]};
+  assert.deepEqual(selectBoards(args(['--confirm-flash']),inventory),[a,b]);
+  assert.throws(()=>selectBoards(args(['--board','LP_EM_CC2340R5','--confirm-flash']),inventory),/No uniquely selected/);
+});
+
+test('short-serial XDS110 spare is discovered but not registered for flashing',()=>{
+  const spare=portRecord('/dev/serial/by-id/mock-short-if00','/dev/ttyACM6',
+    {ID_USB_VENDOR_ID:'0451',ID_USB_MODEL_ID:'bef3',ID_USB_SERIAL_SHORT:'L1234',
+      ID_USB_MODEL:'XDS110',ID_USB_INTERFACE_NUM:'00'});
+  const target=portRecord('/dev/serial/by-id/mock-target-if00','/dev/ttyACM4',
+    {ID_USB_VENDOR_ID:'0451',ID_USB_MODEL_ID:'bef3',ID_USB_SERIAL_SHORT:'L400ABCD',
+      ID_USB_MODEL:'XDS110',ID_USB_INTERFACE_NUM:'00'});
+  const record={board:tiBoard,probeType:'xds110',probeSerial:'L400ABCD',usbId:'0451:bef3',consoleInterface:'00'};
+  const inventory=resolveInventory([spare,target],validateConfig({schemaVersion:1,boards:[record]}));
+  assert.deepEqual(inventory.map(r=>[r.probeSerial,r.status]),[['L400ABCD','FOUND'],['L1234','UNREGISTERED']]);
+  assert.deepEqual(selectBoards(args(['--confirm-flash']),{boards:inventory}).map(r=>r.probeSerial),['L400ABCD']);
+  const selected=selectXdsProbe(nativeLog(nativeDevice(0,'L1234','3.0.0.13'),nativeDevice(1,'L400ABCD')),
+    'L400ABCD','0451:bef3');
+  assert.equal(selected.count,2);
+  assert.equal(readProbeProvenance('xds110',selected.block).firmwareVersion,'3.0.0.38');
+  assert.throws(()=>validateConfig({schemaVersion:1,boards:[{...record,probeSerial:'L1234'}]}),/discovery-only/);
+  assert.throws(()=>selectXdsConfig(template,'L1234'),/Invalid XDS110 serial/);
+  for(const bad of ['', 'L12345678', 'L12 4', 'L12-4'])
+    assert.throws(()=>portRecord('/dev/serial/by-id/invalid','/dev/ttyACM9',
+      {ID_USB_VENDOR_ID:'0451',ID_USB_MODEL_ID:'bef3',ID_USB_SERIAL_SHORT:bad,
+        ID_USB_MODEL:'XDS110',ID_USB_INTERFACE_NUM:'00'}),/Invalid XDS110 serial/);
+});

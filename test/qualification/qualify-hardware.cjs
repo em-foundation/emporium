@@ -245,6 +245,65 @@ function findXdsdfu(dir) {
   check(candidates.length===1,'Expected precisely one provisioned xdsdfu; found '+candidates.length);
   return candidates[0];
 }
+// Insert only at the tested CC2340R5 connection-property position. Reject
+// any pre-existing selection rather than risk contradictory debugger settings.
+function selectXdsConfig(xml, serial) {
+  check(typeof serial==='string' && /^[A-Za-z0-9]{8}$/.test(serial),'Invalid XDS110 serial');
+  check(!/Debug Probe Selection|Select by serial number|-- Enter the serial number|SEPK\.POD_(?:PORT|SERIAL)/i.test(xml),
+    'TI configuration already contains probe selection; refusing to override');
+  const connections=[...xml.matchAll(/<connection\b[^>]*>/g)];
+  const power=[...xml.matchAll(/<property\b[^>]*id="Power Selection"[^>]*>/g)];
+  check(connections.length===1 && connections[0][0].includes('id="Texas Instruments XDS110 USB Debug Probe"') &&
+    power.length===1 && power[0].index>connections[0].index &&
+    power[0].index<xml.indexOf('<platform') &&
+    xml.indexOf('</connection>')>power[0].index,
+    'Unexpected TI configuration structure; refusing to select probe');
+  const insertion=[
+    '<property Type="choicelist" Value="1" id="Debug Probe Selection">',
+    '    <choice Name="Select by serial number" value="0">',
+    '        <property Type="stringfield" Value="'+serial+'" id="-- Enter the serial number"/>',
+    '    </choice>', '</property>', '', '            '
+  ].join('\n            ');
+  return xml.slice(0,power[0].index)+insertion+xml.slice(power[0].index);
+}
+// Parse each native enumeration record independently. Never take firmware or
+// runtime mode from a different probe, nor accept an ambiguous serial.
+function selectXdsProbe(log, serial, usbId) {
+  const heads=[...log.matchAll(/^<<<<[ \t]+Device[ \t]+(\d+)[ \t]+>>>>[ \t]*\r?$/gm)];
+  const counts=[...log.matchAll(/^Found[ \t]+(\d+)[ \t]+devices?\.[ \t]*\r?$/gmi)];
+  check(counts.length===1 && Number(counts[0][1])===heads.length && heads.length>0 &&
+    new Set(heads.map(m=>m[1])).size===heads.length &&
+    counts[0].index>heads[heads.length-1].index,
+    'Invalid or incomplete native XDS110 inventory');
+  const records=heads.map((h,i)=>{
+    const block=log.slice(h.index,heads[i+1]?.index??counts[0].index);
+    const ids=[...block.matchAll(/^Serial Num:[ \t]*(\S+)[ \t]*\r?$/gm)];
+    const modes=[...block.matchAll(/^Mode:[ \t]*(\S+)[ \t]*\r?$/gm)];
+    const vids=[...block.matchAll(/^VID:[ \t]*0x([0-9a-f]{4})[ \t]+PID:[ \t]*0x([0-9a-f]{4})[ \t]*\r?$/gmi)];
+    check(ids.length===1 && modes.length===1 && vids.length===1,
+      'Incomplete native XDS110 device record');
+    return {serial:ids[0][1],mode:modes[0][1],usbId:(vids[0][1]+':'+vids[0][2]).toLowerCase(),block};
+  });
+  const matches=records.filter(r=>r.serial===serial);
+  check(matches.length===1,'Native XDS110 inventory did not uniquely identify requested serial');
+  check(matches[0].mode==='Runtime' && matches[0].usbId===usbId,
+    'Requested XDS110 is not in runtime mode or USB ID differs from registration');
+  return { ...matches[0], count:records.length };
+}
+function checkLoaderConfig(loader) {
+  check(sha(loader.source)===loader.sourceSha256,'Programmer configuration changed');
+  if(loader.type==='xds110')
+    check(sha(loader.effectiveConfig)===loader.effectiveConfigSha256,'Serial-selected TI configuration changed');
+}
+// DSLite detailed logs record assignment of the configured serial to its
+// driver. This is evidence of the selection request, not MCU identification.
+function checkXdsDriverSerial(log, serial) {
+  const calls=[...log.matchAll(/GTI C: JTAGData_AddVariableEx\([^\r\n]*,\s*SEPK\.POD_SERIAL,\s*([^,\s)]+)\s*\)/g)];
+  const accepts=[...log.matchAll(/GTI R: JTAGData_AddVariableEx\([^\r\n]*,\s*SEPK\.POD_SERIAL,\s*([^,\s)]+)\s*\)\s*=\s*(\d+)/g)];
+  check(calls.length>0 && calls.length===accepts.length &&
+    calls.every(m=>m[1]===serial) && accepts.every(m=>m[1]===serial && m[2]==='1'),
+    'DSLite log did not confirm requested XDS110 serial assignment');
+}
 function prepareLoader(root, workspace, props, b, dir) {
   const spec=LOADERS[b.board], tools=path.join(root,'tools'), gen=path.join(workspace,'.emscript');
   check(spec && spec.type===b.probeType,'Unsupported board/probe combination');
@@ -264,10 +323,14 @@ function prepareLoader(root, workspace, props, b, dir) {
     return { exe, cwd:gen, source, sourceSha256:sha(source), type:spec.type,
       args:['-NoGui','1','-ExitOnError','1','-AutoConnect','0','-SelectEmuBySN',b.probeSerial,'-CommandFile',spec.file] };
   }
-  // TI is permitted only when native enumeration proves there is one XDS110.
-  // No attempt to guess CCXML serial-selection syntax in this pilot.
+  const effectiveConfig=path.join(dir,'CC2340R5-selected.ccxml');
+  const detailLog=path.join(dir,'dslite-detail.log');
+  fs.writeFileSync(effectiveConfig,selectXdsConfig(fs.readFileSync(source,'utf8'),b.probeSerial),
+    {flag:'wx',mode:0o600});
   return {exe,cwd:gen,source,sourceSha256:sha(source),type:spec.type,
-    xdsdfu:findXdsdfu(path.join(tools,'ti-uniflash')),args:['-c',spec.file,'.out/main.out']};
+    effectiveConfig,effectiveConfigSha256:sha(effectiveConfig),detailLog,
+    xdsdfu:findXdsdfu(path.join(tools,'ti-uniflash')),
+    args:['-c',effectiveConfig,'--log',detailLog,'.out/main.out']};
 }
 // Optional informational evidence only: missing version strings never turn
 // an otherwise valid qualification into a failure. Keep the raw logs as well.
@@ -297,7 +360,7 @@ function preflight(root, config, b, loader, dir, env) {
   check(current.length===1 && current[0].status==='FOUND' && current[0].board===b.board &&
     current[0].port===b.port && current[0].resolvedPort===b.resolvedPort && current[0].usbId===b.usbId,
     'Board/serial identity changed since discovery');
-  check(sha(loader.source)===loader.sourceSha256,'Programmer configuration changed');
+  checkLoaderConfig(loader);
   const exe=loader.type==='jlink'?loader.exe:loader.xdsdfu;
   const args=loader.type==='jlink'?['-NoGui','1','-AutoConnect','0','-SelectEmuBySN',b.probeSerial]:['-e'];
   const p=spawnSync(exe,args,{cwd:loader.cwd,env,encoding:'utf8',timeout:20000,
@@ -310,14 +373,12 @@ function preflight(root, config, b, loader, dir, env) {
     check(selected && selected[1]===b.probeSerial,'J-Link did not confirm selected probe');
     const seen=[...log.matchAll(/Serial number:\s*(\d+),/g)].map(m=>m[1]);
     check(seen.filter(x=>x===b.probeSerial).length===1,'J-Link enumeration did not uniquely identify requested serial');
-  } else {
-    const count=log.match(/Found\s+(\d+)\s+device(?:s)?\./i);
-    const ids=[...log.matchAll(/^Serial Num:\s*(\S+)\s*$/gm)].map(m=>m[1]);
-    check(count && count[1]==='1' && ids.length===1 && ids[0]===b.probeSerial && /^Mode:\s*Runtime\s*$/m.test(log),
-      'TI pilot requires exactly one XDS110 in runtime mode matching registration');
   }
+  const selected=loader.type==='xds110'?selectXdsProbe(log,b.probeSerial,b.usbId):null;
   check(fs.realpathSync(b.port)===b.resolvedPort,'Serial device changed during preflight');
-  return readProbeProvenance(loader.type,log,b.physicalProbeModel||null);
+  checkLoaderConfig(loader);
+  const provenance=readProbeProvenance(loader.type,selected?.block||log,b.physicalProbeModel||null);
+  return selected?{...provenance,nativeProbeCount:selected.count}:provenance;
 }
 function summarize(results) {
   return Object.fromEntries(['PASS','FAIL','ERROR','SKIP','NOT_RUN'].map(k => [k, results.filter(r=>r.status===k).length]));
@@ -363,7 +424,9 @@ async function runCase(c, result, ctx) {
     check(fs.realpathSync(port) === actualPort, 'Serial port changed; refusing to load');
     const loader=prepareLoader(root,workspace,props,board,dir);
     result.loader={ exe:loader.exe, args:loader.args, cwd:loader.cwd,
-      configSha256:loader.sourceSha256, selection:loader.type==='jlink'?'explicit-serial':'single-probe-fail-closed' };
+      configSha256:loader.sourceSha256, selection:'explicit-serial',
+      ...(loader.type==='xds110'?{effectiveConfig:loader.effectiveConfig,
+        effectiveConfigSha256:loader.effectiveConfigSha256,detailLog:loader.detailLog}: {}) };
     saveCase();
     console.log('Build verified; loading '+BOARD+' '+c.id+' via '+board.probeSerial);
     result.capture = await captureLoad(port,loader,workspace,dir,env,c,sot,()=>{
@@ -384,6 +447,10 @@ async function runCase(c, result, ctx) {
     if (loader.type==='jlink') {
       const selected=log.match(/^S\/N:\s*(\d+)\s*$/m);
       check(selected && selected[1]===board.probeSerial,'Programmer log did not confirm selected J-Link serial');
+    } else {
+      checkXdsDriverSerial(fs.readFileSync(loader.detailLog,'utf8'),board.probeSerial);
+      result.loader.serialAssignmentConfirmed=true;
+      checkLoaderConfig(loader);
     }
     check(sha(hex) === result.image.hexSha256 && sha(elf) === result.image.elfSha256, 'Image changed during load');
     try {
@@ -475,5 +542,5 @@ async function main(argv) {
 }
 if (require.main === module) main(process.argv.slice(2)).then(code=>{ process.exitCode=code; })
   .catch(e=>{ console.error('Hardware qualification error: '+e.message); process.exitCode=2; });
-module.exports={frame,reportCount,analyzeCapture,captureLoad,prepareLoader,preflight,args,selectCaseIds,boardSelectionMode,selectBoards,readProbeProvenance,readProgrammerVersion};
+module.exports={frame,reportCount,analyzeCapture,captureLoad,prepareLoader,preflight,args,selectCaseIds,boardSelectionMode,selectBoards,readProbeProvenance,readProgrammerVersion,selectXdsConfig,selectXdsProbe,checkLoaderConfig,checkXdsDriverSerial};
 

@@ -11,7 +11,7 @@ neither GitHub Actions workflow invokes this utility.
 | Qualified board | Setup | Programmer | Runtime scope |
 |---|---|---|---|
 | nordic.nrf52://NRF52_DK | nordic.nrf52://flash-llvm | J-Link (explicit serial) | 16 cases |
-| ti.cc23xx://LP_EM_CC2340R5 | ti.cc23xx://flash-llvm | UniFlash/XDS110 (exactly one probe) | 16 cases |
+| ti.cc23xx://LP_EM_CC2340R5 | ti.cc23xx://flash-llvm | UniFlash/XDS110 (explicit serial) | 16 cases |
 | nordic.nrf54://NRF54L15_DK | nordic.nrf54://flash-llvm | J-Link (explicit serial) | 16 cases; pin-reset loader, strict SOT ([issue #38](https://github.com/em-foundation/emporium/issues/38)) |
 
 The remaining physical boards and other setups are not yet implemented.
@@ -104,7 +104,10 @@ values and include only boards actually registered):
 `physicalProbeModel` is optional, operator-supplied metadata; actual probe
 firmware is obtained from the tools, not the registration. For J-Link use
 the decimal serial number (leading USB zeros are normalized). For XDS110
-use the exact case-sensitive eight-character serial. USB IDs are lowercase
+discovery accepts case-sensitive alphanumeric serials of one to eight
+characters. Registration and programming require eight characters until
+short-serial DSLite selection is validated. A shorter unregistered spare
+does not prevent running the registered target. USB IDs are lowercase
 hex VID:PID and the interface is a two-digit lowercase hex string. Interface
 00 was validated for the three pilot boards, but may be different on other
 probe/wiring arrangements.
@@ -155,7 +158,9 @@ npm run qualify-hardware -- --board NRF54L15_DK --case HelloP --confirm-flash
 ```
 
 Repeat `--board` and/or `--case` to select in the supplied order. Board names
-may be fully qualified or an unambiguous short name. `--case all` (or no
+may be fully qualified or an unambiguous short name. If multiple registered
+probes share a board type, select all found boards or use a separate local
+registry to select a specific probe; an ambiguous named selector is rejected. `--case all` (or no
 `--case`) selects the full 16-case unattended suite. `--board all` (or omitting
 both `--board` and `--all`) selects all registered boards currently FOUND,
 reporting excluded registered boards
@@ -227,18 +232,24 @@ For each case:
    Invoke the provisioned programming tool directly from the generated
    .emscript directory, not through the generic `emscript load` command.
    Reuse the checked-in J-Link command file (verified exact command sequence)
-   or TI target configuration. Record both the generated loader and its
-   configuration. No tracked firmware or loader source is modified.
+   or original TI target configuration. Generate a separate case-local TI
+   configuration with the selected serial. Record the generated loader and
+   both original and effective configurations. No tracked firmware or loader
+   source is modified.
 3. Arm the serial capture, rediscover the registered probe/port, and run native
    programmer preflight. J-Link must confirm the requested serial; flash
-   using explicit `-SelectEmuBySN`. TI uses the ordinary CC2340R5.ccxml and
-   requires exactly one XDS110 in runtime mode with the registered serial,
-   including probes without UARTs. Multiple XDS110 selection remains
-   unsupported; the runner refuses to flash in that situation. Do not
-   connect or disconnect probes between preflight and load.
+   using explicit `-SelectEmuBySN`. TI uses native `xdsdfu -e` enumeration
+   to require one unique match for the registered serial in runtime mode
+   with the expected USB ID. Other XDS110 probes may be connected, including
+   spares with no UART or attached target. DSLite receives the case-local
+   CCXML specifying that serial. Missing, duplicate, malformed or mismatched
+   native identity prevents loading. Do not connect or disconnect probes
+   between preflight and load.
 4. Discard and retain old UART traffic before load; verify image hashes,
    invoke the bounded programmer, and check exit status and unchanged images.
-   J-Link also confirms its selected serial in the load log. The raw console
+   J-Link also confirms its selected serial in the load log; DSLite's detailed
+   log must confirm successful driver assignment of the requested serial.
+   This is not automatic MCU identity verification. The raw console
    is retained. Locate the first fresh 15-byte SOT; prior printable ASCII/CR/LF
    from a continuous program is retained separately, non-text prefix bytes
    are rejected, and the observed SOT and following payload go to the
@@ -254,7 +265,10 @@ Each invocation creates `test/qualification/results/hardware-*/` with
 probe-preflight logs, generated loader, board/props snapshots, firmware
 HEX, size fields, ELF/HEX hashes, raw `console.bin`, `console-verified.bin`,
 optional `prior-stream.bin`, `preload.bin`, and case-result.json when those
-stages completed. Do not commit these generated results.
+stages completed. TI cases also retain the serial-selected CCXML and detailed
+DSLite log; original and effective config hashes are recorded, and the
+selected native enumeration record supplies probe firmware provenance.
+Do not commit these generated results.
 
 Run provenance records source revision and working-tree status, Node/CLI
 version and fingerprints, lockfile, verifier and discovery hashes, USB
@@ -311,7 +325,19 @@ node test/qualification/test-hardware.cjs
 node test/qualification/test-runtime.cjs test/qualification/runtime-fixtures
 ```
 
-Future work: finish nRF54 validation, support additional targets and
-explicit multiple-XDS110 selection, separate interactive/automated physical
+GC demonstrated explicit XDS110 selection using two CC1350-based probes
+connected simultaneously (one connected to CC2340R5, one spare). A nonexistent
+serial was rejected and the selected original probe successfully flashed HelloP
+with strict SOT, expected console text and EOT. Selecting two distinct
+physical TI targets remains untested. All 16 CC2340R5 cases passed with
+both probes connected; every case recorded two native probes, correct
+selected firmware, explicit serial assignment, and strict SOT. Replacing
+the spare with an older five-character-serial XDS110 revealed the discovery
+length assumption; after correction, another HelloP run passed. When multiple probes share a hub,
+Linux USB bandwidth allocation may prevent some UARTs from enumerating;
+try a separate root-hub port and inspect both discovery and native inventory.
+
+Future work: finish nRF54 validation, support additional targets, validate
+multiple connected TI targets, separate interactive/automated physical
 button and GPIO qualification, and board-specific timing/performance and
 runtime provenance comparisons.

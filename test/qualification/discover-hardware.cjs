@@ -26,7 +26,7 @@ function serialKey(type, serial) {
     return key;
   }
   check(type === 'xds110' && typeof serial === 'string' &&
-    /^[A-Za-z0-9]{8}$/.test(serial), 'Invalid XDS110 serial');
+    /^[A-Za-z0-9]{1,8}$/.test(serial), 'Invalid XDS110 serial');
   return serial;
 }
 function key(type, serial) { return type + ':' + serialKey(type, serial); }
@@ -55,6 +55,10 @@ function validateConfig(config) {
     check(r && Object.hasOwn(SUPPORTED, r.board) && SUPPORTED[r.board] === r.probeType,
       'Unsupported board/probe registration: ' + JSON.stringify(r));
     const k = key(r.probeType, r.probeSerial);
+    // Older XDS110s may enumerate shorter serials. Discover them, but do not
+    // register for flashing until short-serial DSLite selection is qualified.
+    check(r.probeType !== 'xds110' || r.probeSerial.length === 8,
+      'XDS110 programming registration requires a validated eight-character serial; short serials are discovery-only');
     check(!seen.has(k), 'Duplicate probe registration: ' + k);
     seen.add(k);
     check(typeof r.usbId === 'string' && /^(1366|0451):[0-9a-f]{4}$/.test(r.usbId)
