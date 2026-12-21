@@ -116,15 +116,13 @@ function ticker(c,lines,pct){
  let i=0;
  function expect(s){eq(lines[i++],s,'Unexpected console line '+i);}
  const ticks=[], transitions=[];
- const bounds={1:[1,2],2:[3,5],0:[0,0]};
+ const bounds={1:[1,2],2:[3,5],4:[6,10],0:[0,0]};
  function status(rate){
   if(button){expect('Button effects:');expect('... short press (>10 ms): cycle through rates (1,2,4,8x)');expect('... long press (>2 s): stop led tickers');}
   expect('Current rate '+rate+'x');expect('... should print every ~5s');
   const [a,s]=bounds[rate];expect('... app ticks should be '+a+'..'+(a+1));expect('... sys ticks should be '+s+'..'+(s+1));
  }
- function phase(rate,count,transition){
-  if(transition){expect(transition);transitions.push(transition);if(rate!==0)status(rate);}
-  for(let j=0;j<count;j++){
+ function tick(rate,j){
    const line=lines[i++],m=/^(\d+T\d\d:\d\d:\d\d\.\d{3}) Print tick \{rate: (\d+)x, ticks: \{app: (\d+)(\*?), sys: (\d+)(\*?)\}, errors: (\d+)\}$/.exec(line??'');
    check(m,'Missing/malformed tick: '+line);const [a,s]=bounds[rate];const app=Number(m[3]),sys=Number(m[5]);
    eq(Number(m[2]),rate,'Unexpected ticker rate');eq(Number(m[7]),0,'Firmware reported errors');
@@ -134,14 +132,52 @@ function ticker(c,lines,pct){
    if(j>=2)check(!badA&&!badS,'Stable tick count outside range');
    if(rate===0&&j>=1)eq([app,sys],[0,0],'Stopped tickers still active');
    ticks.push({ms:uptime(m[1]),rate,app,sys,transient:badA||badS});
-  }
  }
+ function phase(rate,count,transition){
+  if(transition){expect(transition);transitions.push(transition);if(rate!==0)status(rate);}
+  for(let j=0;j<count;j++)tick(rate,j);
+ }
+ const automaticTransitionBoundariesMs=[];
  expect(label+' program startup');status(1);
  if(scenario){phase(1,2);phase(2,2,'Short button press: Setting rate to 2x');
   phase(0,3,'Long button press: Stopping app/sys tickers');phase(1,4,'Short button press: Setting rate to 1x');
- }else{phase(1,12);phase(2,3,'Rate change ticker: Setting rate to 2x');}
+ }else{
+  // TickerMgr uses wakeupAligned(), so the first transition is at an
+  // absolute minute boundary, not necessarily 60 seconds after startup.
+  // A rate-change callback may run either before or after the print
+  // callback at that boundary. Require the complete status block, then
+  // check its position against the actual adjacent report timestamps.
+  let rate=1,j=0;
+  const positions=[];
+  while(i<lines.length){
+   if(lines[i].startsWith('Rate change ticker:')){
+    const next=rate*2;
+    check(next<=4,'Unexpected additional rate transition in 15-report window');
+    const transition='Rate change ticker: Setting rate to '+next+'x';
+    expect(transition);transitions.push(transition);positions.push(ticks.length);
+    rate=next;status(rate);j=0;
+   }else{
+    check(ticks.length<15,'Extra console lines after 15 tick reports');
+    tick(rate,j++);
+   }
+  }
+  eq(ticks.length,15,'Ticker report count');
+  // Assign reports to their nearest scheduled 5-second slot rather than
+  // impose a new tight timing tolerance. The optional timing(pct) policy
+  // below still controls timing accuracy; slots detect gaps and ordering.
+  const slots=ticks.map(t=>Math.round(t.ms/5000));
+  for(let k=1;k<slots.length;k++)eq(slots[k]-slots[k-1],1,'Missing or duplicate aligned print slot');
+  const observed=positions.map(p=>{
+   const nearby=[slots[p-1],slots[p]].filter(s=>s!==undefined&&s%12===0);
+   check(nearby.length===1,'Rate transition not adjacent to an aligned minute boundary');
+   return nearby[0];
+  });
+  const expected=slots.filter(s=>s%12===0);
+  eq(observed,expected,'Missing, duplicate or misplaced automatic rate transition');
+  automaticTransitionBoundariesMs.push(...observed.map(s=>s*5000));
+ }
  eq(i,lines.length,'Extra console lines');
- return {ticks,transitions,timing:timing(ticks.map(t=>t.ms),pct),errors:0,
+ return {ticks,transitions,...(!scenario?{automaticTransitionBoundariesMs}:{}),timing:timing(ticks.map(t=>t.ms),pct),errors:0,
      transitionDiscrepancies:ticks.filter(t=>t.transient).length};
 }
 function analyze(c,buf,pct=null){
