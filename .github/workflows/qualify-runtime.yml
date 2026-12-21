@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - main
+      - RC-*
   workflow_dispatch:
     inputs:
       ref:
