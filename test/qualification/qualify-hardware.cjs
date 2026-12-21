@@ -181,9 +181,9 @@ async function captureLoad(port, loader, cwd, dir, env, c, sot, beforeLoad) {
   }
 }
 function args(argv) {
-  const o = { root: path.resolve(__dirname, '../..'), config: null, boards: [], all: false, confirm: false, strictSot: true, ids: [] };
+  const o = { root: path.resolve(__dirname, '../..'), config: null, boards: [], probes: [], all: false, confirm: false, strictSot: true, ids: [] };
   if (argv.length === 1 && argv[0] === '--help') {
-    console.log('Usage: qualify-hardware.cjs [--all | --board all | --board NAME [--board NAME ...]] --confirm-flash [--case all | --case ID ...] [--config FILE] [--root REPO]\n--board all (or omit --board and --all): all registered boards currently FOUND. --all: all registered boards must be FOUND.\n--case all (or omit --case): all 16 cases per selected board. Fresh SOT is mandatory for all boards; --strict-sot remains accepted for compatibility. --list displays cases.');
+    console.log('Usage: qualify-hardware.cjs [--all | --board all | --board NAME [--board NAME ...]] [--probe SERIAL ...] --confirm-flash [--case all | --case ID ...] [--config FILE] [--root REPO]\n--board NAME: all currently FOUND registered instances of that board type; each named type must have at least one. --probe SERIAL: select a specific registered probe (repeatable); combine with named boards to constrain selection. Use the serial reported by discover-hardware. --board all (or omit board/probe selectors and --all): all registered boards currently FOUND. --all: all registered boards must be FOUND, no board/probe filters.\n--case all (or omit --case): all 16 cases per selected board. Fresh SOT is mandatory for all boards; --strict-sot remains accepted for compatibility. --list displays cases.');
     return null;
   }
   if (argv.length === 1 && argv[0] === '--list') {
@@ -195,15 +195,16 @@ function args(argv) {
     if (a==='--confirm-flash') { o.confirm=true; continue; }
     if (a==='--all') { o.all=true; continue; }
     if (a==='--strict-sot') { o.strictSot=true; continue; }
-    check(['--root','--case','--board','--config'].includes(a), 'Unknown option '+a);
+    check(['--root','--case','--board','--probe','--config'].includes(a), 'Unknown option '+a);
     const v=argv[++i]; check(v && !v.startsWith('--'), 'Missing value for '+a);
     if (a==='--root') o.root=path.resolve(v);
     else if (a==='--config') o.config=path.resolve(v);
     else if (a==='--board') { check(!o.boards.includes(v),'Duplicate board selector'); o.boards.push(v); }
+    else if (a==='--probe') { check(/^[A-Za-z0-9]{1,12}$/.test(v) && !o.probes.includes(v),'Invalid or duplicate probe selector '+v); o.probes.push(v); }
     else { check((v==='all' || Object.hasOwn(POLICY,v)) && !o.ids.includes(v),'Unknown or duplicate case '+v); o.ids.push(v); }
   }
   check(o.confirm, 'Specify --confirm-flash');
-  check(!o.all || !o.boards.length, 'Specify --all OR --board, not both');
+  check(!o.all || (!o.boards.length && !o.probes.length), 'Specify --all OR --board/--probe, not both');
   check(!o.boards.includes('all') || o.boards.length===1, '--board all cannot be combined with named boards');
   check(!o.ids.includes('all') || o.ids.length===1, '--case all cannot be combined with named cases');
   return o;
@@ -212,15 +213,40 @@ function selectCaseIds(o) {
   return !o.ids.length || o.ids.includes('all') ? Object.keys(POLICY) : o.ids;
 }
 function boardSelectionMode(o) {
-  return o.all?'all-registered':(!o.boards.length || o.boards.includes('all'))?'all-found':'explicit';
+  return o.all?'all-registered':o.probes.length?'explicit':(!o.boards.length || o.boards.includes('all'))?'all-found':'explicit';
 }
 function selectBoards(o, inventory) {
   const registered=inventory.boards.filter(b=>b.board);
-  const boards=o.all?registered:boardSelectionMode(o)==='all-found'?registered.filter(b=>b.status==='FOUND'):o.boards.map(name=>{
-    const matches=registered.filter(b=>b.board===name||b.board.split('://')[1]===name);
-    check(matches.length===1,'No uniquely selected registered board: '+name);
-    return matches[0];
-  });
+  let boards;
+  if (o.all) boards=registered;
+  else if (boardSelectionMode(o)==='all-found') boards=registered.filter(b=>b.status==='FOUND');
+  else {
+    const names=o.boards.filter(name=>name!=='all');
+    const groups=names.map(name=>{
+      const matches=registered.filter(b=>b.board===name||b.board.split('://')[1]===name);
+      check(matches.length>0 && new Set(matches.map(b=>b.board)).size===1,
+        'No uniquely identified registered board type: '+name);
+      return matches;
+    });
+    const candidates=names.length?groups.flat():registered;
+    // Aliases of the same board type must not silently duplicate a run.
+    check(new Set(candidates.map(b=>b.probeType+':'+b.probeSerial)).size===candidates.length,'Duplicate selected probe');
+    if (o.probes.length) {
+      boards=o.probes.map(serial=>{
+        const matches=candidates.filter(b=>b.probeSerial===serial);
+        check(matches.length===1,'No uniquely selected registered probe within board selection: '+serial);
+        return matches[0];
+      });
+      check(groups.every(group=>group.some(b=>boards.includes(b))),
+        'At least one named board type has no selected probe');
+    } else {
+      // A board type selects connected instances; disconnected registrations
+      // are normal. Explicit probe selection and --all remain fail-closed.
+      check(groups.every(group=>group.some(b=>b.status==='FOUND')),
+        'Every named board type must have at least one FOUND and supported registration before any flash');
+      boards=candidates.filter(b=>b.status==='FOUND');
+    }
+  }
   check(boards.length>0,'No selected registered boards (check hardware discovery)');
   check(new Set(boards.map(b=>b.probeType+':'+b.probeSerial)).size===boards.length,'Duplicate selected probe');
   check(boards.every(b=>b.status==='FOUND' && LOADERS[b.board] && b.setup===b.board.split('://')[0]+'://flash-llvm'),
@@ -493,16 +519,18 @@ async function main(argv) {
   try {
     fs.writeFileSync(path.join(lock, 'owner.json'), JSON.stringify({ pid: process.pid, mode: 'hardware', startedAt: now() }));
     const inventory=discover(root,o.config,env);
-    if(boardSelectionMode(o)==='all-found') {
-      for(const b of inventory.boards.filter(b=>b.board && b.status!=='FOUND')) {
-        console.log('Excluded '+b.board+' | '+b.status);
+    if(!o.all && !o.probes.length) {
+      const names=o.boards.filter(name=>name!=='all');
+      for(const b of inventory.boards.filter(b=>b.board && b.status!=='FOUND' &&
+        (!names.length || names.some(name=>b.board===name||b.board.split('://')[1]===name)))) {
+        console.log('Excluded '+b.board+' via '+b.probeSerial+' | '+b.status);
       }
     }
     const boards=selectBoards(o,inventory);
     const dir=fs.mkdtempSync(path.join(output,'hardware-'+now().replace(/[:.]/g,'-')+'-'));
     resultPath=path.join(dir,'hardware-results.json');
     const jobs=boards.flatMap(b=>selected.map(c=>({b,c})));
-    run={schemaVersion:4,strictSot:o.strictSot,mode:'hardware-multiboard-runtime',selection:{boardMode:boardSelectionMode(o),boardSelectors:o.boards,caseSelectors:o.ids},inventory,baud:BAUD,startedAt:now(),
+    run={schemaVersion:4,strictSot:o.strictSot,mode:'hardware-multiboard-runtime',selection:{boardMode:boardSelectionMode(o),boardSelectors:o.boards,probeSelectors:o.probes,caseSelectors:o.ids},inventory,baud:BAUD,startedAt:now(),
       revision:git(root,['rev-parse','HEAD']),branch:git(root,['rev-parse','--abbrev-ref','HEAD']),
       gitStatusBefore:git(root,['status','--porcelain']),nodeVersion:process.version,
       emscriptVersion:command(cli,['--version'],workspace,env),cliSha256:sha(cli),

@@ -135,8 +135,14 @@ From the repository root:
 # List the known cases without accessing hardware.
 npm run qualify-hardware -- --list
 
-# One example on one board.
+# One example on every connected registered instance of a board type.
 npm run qualify-hardware -- --board NRF52_DK --case HelloP --confirm-flash
+
+# One specific physical instance (use its actual discovery serial).
+npm run qualify-hardware -- --board LP_EM_CC2340R5 --probe L400ABCD --case HelloP --confirm-flash
+
+# Probe serial alone also selects one physical instance.
+npm run qualify-hardware -- --probe 1234567890 --case HelloP --confirm-flash
 
 # One example on every currently connected registered board.
 npm run qualify-hardware -- --case HelloP --confirm-flash
@@ -147,7 +153,7 @@ npm run qualify-hardware -- --confirm-flash
 # Equivalent explicit selection.
 npm run qualify-hardware -- --board all --case all --confirm-flash
 
-# Full 32-case matrix (16 per board, sequential).
+# Full matrix of connected instances of two board types (16 per board, sequential).
 npm run qualify-hardware -- \
     --board NRF52_DK \
     --board LP_EM_CC2340R5 \
@@ -157,12 +163,20 @@ npm run qualify-hardware -- \
 npm run qualify-hardware -- --board NRF54L15_DK --case HelloP --confirm-flash
 ```
 
-Repeat `--board` and/or `--case` to select in the supplied order. Board names
-may be fully qualified or an unambiguous short name. If multiple registered
-probes share a board type, select all found boards or use a separate local
-registry to select a specific probe; an ambiguous named selector is rejected. `--case all` (or no
+Repeat `--board`, `--probe` and/or `--case` to select multiple entries. A board
+name (fully qualified or unambiguous short name) selects every currently FOUND
+registered instance of that type, in registry order within each named group.
+Disconnected or conflicted registrations are reported as excluded; each
+explicitly named type must have at least one FOUND instance or the run fails
+before any flash. Use `--probe SERIAL` alone or with board names to
+select individual registered instances in supplied probe order, using exact
+case-sensitive serials from discovery. With named board filters every named
+type must have a selected probe; a serial that matches multiple permitted
+registrations is rejected. Unregistered probes are never selected, and a
+missing explicitly selected probe is an error. The strict `--all` switch
+cannot be combined with probe filters. `--case all` (or no
 `--case`) selects the full 16-case unattended suite. `--board all` (or omitting
-both `--board` and `--all`) selects all registered boards currently FOUND,
+`--board`, `--probe` and `--all`) without a probe filter selects all registered boards currently FOUND,
 reporting excluded registered boards
 by discovery status; an empty selection is an error. Unregistered probes
 are never selected. The existing `--all` switch selects all registered boards
@@ -170,7 +184,7 @@ are never selected. The existing `--all` switch selects all registered boards
 supported. It accepts optional case filters as before. Do not combine
 `--board all` with named boards or `--all`, or `--case all` with named cases.
 All flashing still requires `--confirm-flash` and passes existing safety checks.
-The results JSON records the selection mode and selectors alongside inventory.
+The results JSON records the selection mode and board/probe/case selectors alongside inventory.
 Fresh SOT is required on every board, including nRF54, by default and
 without exception. The legacy `--strict-sot` flag is still accepted for
 compatibility but is redundant. Unregistered boards are not flashed. `--root REPO` permits an explicit checkout. The legacy

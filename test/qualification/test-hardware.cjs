@@ -279,7 +279,7 @@ test('two registered TI probes can be selected by default without selecting a sp
   const a=make('L400ABCD'),b=make('L200ABCD');
   const inventory={boards:[a,b,{status:'UNREGISTERED',probeSerial:'L300ABCD',probeType:'xds110'}]};
   assert.deepEqual(selectBoards(args(['--confirm-flash']),inventory),[a,b]);
-  assert.throws(()=>selectBoards(args(['--board','LP_EM_CC2340R5','--confirm-flash']),inventory),/No uniquely selected/);
+  assert.deepEqual(selectBoards(args(['--board','LP_EM_CC2340R5','--confirm-flash']),inventory),[a,b]);
 });
 
 test('short-serial XDS110 spare is discovered but not registered for flashing',()=>{
@@ -303,4 +303,53 @@ test('short-serial XDS110 spare is discovered but not registered for flashing',(
     assert.throws(()=>portRecord('/dev/serial/by-id/invalid','/dev/ttyACM9',
       {ID_USB_VENDOR_ID:'0451',ID_USB_MODEL_ID:'bef3',ID_USB_SERIAL_SHORT:bad,
         ID_USB_MODEL:'XDS110',ID_USB_INTERFACE_NUM:'00'}),/Invalid XDS110 serial/);
+});
+
+test('named board type selects every FOUND instance in registry order',()=>{
+  const make=(board,probeType,probeSerial,status='FOUND')=>({board,probeType,probeSerial,status,setup:board.split('://')[0]+'://flash-llvm'});
+  const a=make(tiBoard,'xds110','L400ABCD'),b=make(tiBoard,'xds110','L200ABCD');
+  const n=make(nrf54,'jlink','1234567890');
+  const inv={boards:[a,n,b]};
+  const select=(...opts)=>selectBoards(args([...opts,'--confirm-flash']),inv);
+  assert.deepEqual(select('--board','LP_EM_CC2340R5'),[a,b]);
+  assert.deepEqual(select('--board',tiBoard),[a,b]);
+  assert.deepEqual(select('--board','NRF54L15_DK','--board',tiBoard),[n,a,b]);
+  assert.throws(()=>select('--board',tiBoard,'--board','LP_EM_CC2340R5'),/Duplicate selected probe/);
+  assert.throws(()=>select('--board','wrong'),/No uniquely identified/);
+  const selectTi=args(['--board',tiBoard,'--confirm-flash']);
+  assert.deepEqual(selectBoards(selectTi,{boards:[a,{...b,status:'MISSING'}]}),[a]);
+  assert.deepEqual(selectBoards(selectTi,{boards:[{...a,status:'CONFLICT'},b]}),[b]);
+  assert.throws(()=>selectBoards(selectTi,{boards:[{...a,status:'MISSING'},{...b,status:'MISSING'}]}),/FOUND and supported/);
+  // Reproduce the reported nRF54 case: two registered instances, only one connected.
+  const disconnected={...n,status:'MISSING'},present=make(nrf54,'jlink','9876543210');
+  assert.deepEqual(selectBoards(args(['--board','NRF54L15_DK','--confirm-flash']),{boards:[disconnected,present]}),[present]);
+  assert.throws(()=>selectBoards(args(['--all','--confirm-flash']),{boards:[disconnected,present]}),/FOUND and supported/);
+  assert.throws(()=>selectBoards(args(['--board','NRF54L15_DK','--board',tiBoard,'--confirm-flash']),
+    {boards:[disconnected,present,{...a,status:'MISSING'}]}),/FOUND and supported/);
+});
+test('probe selectors target a single registered instance or ordered subset',()=>{
+  const make=(board,probeType,probeSerial,status='FOUND')=>({board,probeType,probeSerial,status,setup:board.split('://')[0]+'://flash-llvm'});
+  const a=make(tiBoard,'xds110','L400ABCD'),b=make(tiBoard,'xds110','L200ABCD');
+  const n=make(nrf54,'jlink','1234567890');
+  const spare={probeType:'xds110',probeSerial:'L1234',status:'UNREGISTERED'};
+  const inv={boards:[a,n,b,spare]};
+  const select=(...opts)=>selectBoards(args([...opts,'--confirm-flash']),inv);
+  assert.deepEqual(select('--probe',b.probeSerial),[b]);
+  assert.deepEqual(select('--board',tiBoard,'--probe',a.probeSerial),[a]);
+  assert.deepEqual(select('--board','all','--probe',a.probeSerial),[a]);
+  assert.deepEqual(select('--probe',b.probeSerial,'--probe',n.probeSerial),[b,n]);
+  assert.equal(boardSelectionMode(args(['--probe',b.probeSerial,'--confirm-flash'])),'explicit');
+  assert.throws(()=>select('--board',nrf54,'--probe',a.probeSerial),/No uniquely selected/);
+  assert.throws(()=>select('--board',nrf54,'--board',tiBoard,'--probe',a.probeSerial),/no selected probe/);
+  assert.throws(()=>select('--probe',spare.probeSerial),/No uniquely selected/);
+  assert.throws(()=>select('--probe','noexist0'),/No uniquely selected/);
+  const missing={boards:[a,{...b,status:'MISSING'}]};
+  assert.deepEqual(selectBoards(args(['--board',tiBoard,'--probe',a.probeSerial,'--confirm-flash']),missing),[a]);
+  assert.throws(()=>selectBoards(args(['--probe',b.probeSerial,'--confirm-flash']),missing),/FOUND and supported/);
+  const sameSerial=make(nrf54,'jlink','12345678');
+  const crossType={boards:[sameSerial,make(tiBoard,'xds110','12345678')]};
+  assert.throws(()=>selectBoards(args(['--probe','12345678','--confirm-flash']),crossType),/No uniquely selected/);
+  assert.deepEqual(selectBoards(args(['--board',nrf54,'--probe','12345678','--confirm-flash']),crossType),[sameSerial]);
+  for(const opts of [['--probe'],['--probe',''],['--probe','!bad'],['--probe',a.probeSerial,'--probe',a.probeSerial],['--all','--probe',a.probeSerial]])
+    assert.throws(()=>args([...opts,'--confirm-flash']));
 });
