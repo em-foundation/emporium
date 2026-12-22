@@ -127,6 +127,38 @@ native programmer preflight is still required before flashing. MISSING,
 CONFLICT and UNREGISTERED are not qualified boards. Discovery does not open
 UARTs, reset targets, or flash firmware.
 
+
+### Duplicate XDS110 serial numbers
+
+Some TI XDS110 probes ship with identical serial numbers. Discovery and
+qualification require unique probe serial numbers to associate programming
+probes, UART interfaces and registered target boards reliably. Do not run
+qualification with duplicate probe serial numbers.
+
+To resolve duplicates, connect **one and only one** of the duplicate probes
+to the test station. Preferably disconnect all other XDS110 probes as well
+so that only the intended probe can enter DFU mode. From the provisioned
+EM•porium repository root on Linux:
+
+```sh
+cd tools/ti-uniflash/ccs_base/common/uscif/xds110
+./xdsdfu -e              # Display current settings
+./xdsdfu -m              # Enter DFU mode
+./xdsdfu -s xxxxxxxx -r  # Assign new serial and reset
+./xdsdfu -e              # Verify the new serial
+```
+
+Replace `xxxxxxxx` with an eight-character alphanumeric serial number that
+is unique within the test lab; it need not be globally unique. Where
+practical, preserve the first four characters of the original serial
+number and change only the last four.
+
+Reconnect the probes, return to the repository root and run
+`npm run discover-hardware` to confirm their distinct identities. If a
+probe's serial number changed after registration, update its corresponding
+local registry entry before qualification. Verify the target and console
+association before flashing.
+
 ## Run
 
 From the repository root:
