@@ -85,7 +85,11 @@ export namespace em$meta {
 //>> ---- em$targ ---- <<//
 
 export function em$startup() {
-    e$`SCB->VTOR = (uint32_t)(&__vector_table)`
+    e$`
+    #if !defined(__VTOR_PRESENT) || (__VTOR_PRESENT == 1U)
+        SCB->VTOR = (uint32_t)(&__vector_table);
+    #endif
+    `
 }
 
 export function NVIC_clear(irqN: u16) {
