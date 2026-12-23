@@ -128,36 +128,144 @@ CONFLICT and UNREGISTERED are not qualified boards. Discovery does not open
 UARTs, reset targets, or flash firmware.
 
 
-### Duplicate XDS110 serial numbers
+### XDS110 probe commissioning
 
-Some TI XDS110 probes ship with identical serial numbers. Discovery and
-qualification require unique probe serial numbers to associate programming
-probes, UART interfaces and registered target boards reliably. Do not run
-qualification with duplicate probe serial numbers.
+Some XDS110 probes have been observed with duplicate factory serial numbers,
+blank serial numbers (including after a firmware update), or serial numbers
+shorter than eight characters. Discovery and qualification depend on a
+unique, nonblank probe identity. Registration and programming currently
+require eight alphanumeric characters, even though discovery can report
+shorter serials. Resolve identity problems before registration or flashing.
 
-To resolve duplicates, connect **one and only one** of the duplicate probes
-to the test station. Preferably disconnect all other XDS110 probes as well
-so that only the intended probe can enter DFU mode. From the provisioned
-EM•porium repository root on Linux:
+Commission each probe individually before combining them in a test station.
+This applies to dedicated XDS110 probes and to onboard probes in LaunchPads
+and similar evaluation kits. Probe firmware and serial-number maintenance
+are explicit operator actions, not part of normal qualification.
+
+#### Prepare each probe individually
+
+From the provisioned EM•porium repository root on Linux:
 
 ```sh
 cd tools/ti-uniflash/ccs_base/common/uscif/xds110
-./xdsdfu -e              # Display current settings
-./xdsdfu -m              # Enter DFU mode
-./xdsdfu -s xxxxxxxx -r  # Assign new serial and reset
-./xdsdfu -e              # Verify the new serial
 ```
 
-Replace `xxxxxxxx` with an eight-character alphanumeric serial number that
-is unique within the test lab; it need not be globally unique. Where
-practical, preserve the first four characters of the original serial
-number and change only the last four.
+1. Disconnect **all other XDS110 probes** from the computer, including
+   unregistered spares and boards with an onboard XDS110. Connect exactly
+   one XDS110. Without an explicit device selector, xdsdfu can operate on
+   the first probe it finds; do not rely on USB enumeration order.
+2. Run `./xdsdfu -e` and record the existing serial, firmware version
+   and mode. Inspect the compatible firmware supplied with the provisioned
+   tools and their support notes/help. Do not blindly downgrade newer
+   firmware or use an image for a different probe.
+3. If a firmware update is needed, enter DFU mode, wait for USB
+   re-enumeration and apply the appropriate firmware image:
 
-Reconnect the probes, return to the repository root and run
-`npm run discover-hardware` to confirm their distinct identities. If a
-probe's serial number changed after registration, update its corresponding
-local registry entry before qualification. Verify the target and console
-association before flashing.
+   ```sh
+   ./xdsdfu -m
+   # Wait for the intended probe to reappear in DFU mode.
+   ./xdsdfu -f firmware_VERSION.bin -r
+   ./xdsdfu -e
+   ```
+
+   Replace `firmware_VERSION.bin` with the actual compatible firmware
+   filename. Allow USB re-enumeration after reset, and verify the expected
+   firmware and runtime mode before continuing. Recheck the serial even
+   if the probe had a valid serial before the update.
+4. Check the serial against the inventory of probes already commissioned
+   and the station's existing registrations. If it is blank, duplicated,
+   not eight alphanumeric characters, or unsuitable for the station's
+   unique label convention, assign a unique eight-character serial.
+   Global uniqueness is not necessary; lab-local uniqueness is sufficient.
+   Preserve an existing valid four-character board prefix where practical,
+   since some TI tools use it for board identification.
+5. With only this probe attached, use the serial-setting option supported
+   by the installed xdsdfu. TI documents `-n` for preserving the board
+   prefix; supply exactly four new alphanumeric suffix characters:
+
+   ```sh
+   ./xdsdfu -m
+   # Wait for DFU re-enumeration.
+   ./xdsdfu -n 1234 -r
+   ./xdsdfu -e
+   ```
+
+   For a blank serial or when full replacement is necessary, the currently
+   provisioned workflow has used the following full-serial command:
+
+   ```sh
+   ./xdsdfu -m
+   # Wait for DFU re-enumeration.
+   ./xdsdfu -s xxxxxxxx -r
+   ./xdsdfu -e
+   ```
+
+   Replace the examples with your chosen suffix or complete serial.
+   Check `./xdsdfu -h` and the installed support notes before writing:
+   some releases document uppercase `-S` for full serial replacement
+   instead. Use the option supported by that executable. Do not overwrite
+   a meaningful board prefix unnecessarily. Run this step only if a serial
+   change is required.
+6. Verify with `./xdsdfu -e` that the probe returned to runtime mode,
+   with the intended firmware and a valid, unique eight-character serial.
+   Do not proceed if the result is ambiguous or incorrect.
+7. Record the full serial number and firmware version in the local station
+   inventory. **Affix a physical label showing the last four characters
+   of the probe serial number**, keeping these suffixes unique within the
+   station so the labels identify individual probes. On a LaunchPad with
+   integrated XDS110, label the probe MCU or nearby PCB on the USB side
+   of the isolation jumper row, not the target MCU on the other side.
+   For a separate programmer, label the programmer itself. The label
+   identifies the probe, not the unit under test (UUT); target pairings
+   can change. Bluetooth-address labeling of UUTs is deferred to future
+   wireless qualification.
+8. Disconnect the commissioned probe and set it aside. Repeat steps 1–7
+   for every XDS110 intended for the station.
+
+#### Verify the complete station inventory
+
+After commissioning each probe, connect all intended XDS110s simultaneously
+and run:
+
+```sh
+./xdsdfu -e
+```
+
+Confirm that all expected probes appear, their firmware versions match the
+intended compatible versions, all are in runtime mode, and every serial is
+nonblank, eight characters long and distinct. Compare the serial suffixes
+against the physical labels and the local inventory. If any probe is missing,
+check USB topology and power before attempting registration.
+
+#### Discover and register
+
+Return to the EM•porium repository root:
+
+```sh
+npm run discover-hardware
+npm run register-hardware
+npm run discover-hardware
+```
+
+Register new probe/target pairs interactively. If a previously registered
+probe's serial or wiring changed, update its corresponding local registry
+entry instead of leaving stale associations. Confirm the intended probe,
+target and console interface before flashing. Once all intended registrations
+are FOUND, a HelloP smoke test on the connected supported targets can verify
+the station:
+
+```sh
+npm run qualify-hardware -- --case HelloP --confirm-flash
+```
+
+For background, see [issue #40](https://github.com/em-foundation/emporium/issues/40)
+and [TI's XDS110 support notes](https://e2e.ti.com/cfs-file/__key/communityserver-discussions-components-files/538/XDS110SupportReadMe.pdf).
+Newer xdsdfu tooling may support `-I` for explicit serial selection, but
+that option is not available in the provisioned version reported by GC.
+The isolated single-probe procedure above avoids ambiguity even when
+duplicates or blank serials exist. See
+[issue #47](https://github.com/em-foundation/emporium/issues/47) for the
+UniFlash upgrade and validation follow-up.
 
 ## Run
 
