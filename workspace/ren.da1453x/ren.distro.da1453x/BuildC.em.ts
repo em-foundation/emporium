@@ -27,7 +27,7 @@ export function em$generate() {
         '"$OBJCOPY" -O binary "$OUT/main.out" "$OUT/main.out.bin"'
     )
 
-    // The direct-load layout uses the linker's non-copying code path.
+    // BootROM loads the image into SysRAM1 before entering startup.
     // Place vectors and code in SysRAM1, data and stack in SysRAM2.
     LinkerC.genScript(
         {
@@ -42,11 +42,11 @@ export function em$generate() {
         linkerOptions
     )
 
-    const tools = $property('em.build.ToolsHome', '').replaceAll('\\', '/')
-    const ext = process.platform === 'win32' ? '.exe' : 'Exe'
-    const jlink = `${tools}/segger-jlink/JLink${ext}`.replaceAll("'", "'\\''")
+    const tools = $property('em.build.ToolsHome', '').replaceAll('\\', '/').replaceAll("'", "'\\''")
+    const suffix = process.platform === 'win32' ? '.exe' : ''
     const out = $outfile('load.sh', 0o755)
-    out.addText(`#!/bin/sh\nset -eu\nJLINK='${jlink}'\n`)
-    out.addFile('../ren.da1453x/ren.distro.da1453x/load-sram.sh')
+    out.addText(`#!/bin/sh\nset -eu\nJLINK='${tools}/segger-jlink/JLink${suffix || 'Exe'}'\n`)
+    out.addText(`SREC_CAT='${tools}/srecord/bin/srec_cat${suffix}'\n`)
+    out.addFile('../ren.da1453x/ren.distro.da1453x/load-da14531.sh')
     out.close()
 }
