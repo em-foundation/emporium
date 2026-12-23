@@ -3,7 +3,9 @@ DA14531_PRO_DK:
     pins:
         appLed: 7
         appOut: 5
+        extFlashCS: 1
         sysDbgA: 11
+        sysDbgB: 4
         sysDbgC: 6
         sysDbgD: 8
         sysLed: 9

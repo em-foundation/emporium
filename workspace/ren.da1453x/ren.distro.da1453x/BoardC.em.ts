@@ -7,8 +7,8 @@ import * as Common from '@em.mcu/Common.em'
 import * as Console from '@em.lang/Console.em'
 import * as ConsoleUart2 from '@ren.mcu.da1453x/ConsoleUart2.em'
 import * as Debug from '@em.lang/Debug.em'
-import * as GpioN from '@em.hal/GpioN.em'
 import * as GpioT from '@ren.mcu.da1453x/GpioT.em'
+import * as Idle from '@ren.mcu.da1453x/Idle.em'
 import * as LedT from '@em.utils/LedT.em'
 import * as Mcu from '@ren.mcu.da1453x/Mcu.em'
 
@@ -16,8 +16,10 @@ export const AppLed = $clone(LedT)
 export const AppLedPin = $clone(GpioT)
 export const AppOutPin = $clone(GpioT)
 export const DbgA = $clone(GpioT)
+export const DbgB = $clone(GpioT)
 export const DbgC = $clone(GpioT)
 export const DbgD = $clone(GpioT)
+const FlashCsPin = $clone(GpioT)
 export const SysLed = $clone(LedT)
 export const SysLedPin = $clone(GpioT)
 
@@ -26,7 +28,9 @@ const BRD_DEFAULTS = {
     pins: {
         appLed: <i16>-1,
         appOut: <i16>-1,
+        extFlashCS: <i16>-1,
         sysDbgA: <i16>-1,
+        sysDbgB: <i16>-1,
         sysDbgC: <i16>-1,
         sysDbgD: <i16>-1,
         sysLed: <i16>-1,
@@ -36,11 +40,10 @@ const BRD_DEFAULTS = {
 export function em$configure(): void {
     if ($isbare()) return
     const board = $board(BRD_DEFAULTS)
-    const { appLed, appOut, sysDbgA, sysDbgC, sysDbgD, sysLed } = board.pins
-    if ([appLed, appOut, sysDbgA, sysDbgC, sysDbgD, sysLed].some(pin => pin < 0 || pin > 11)) {
-        throw new Error('BoardC requires AppLed, AppOut, DbgA, DbgC, DbgD, and SysLed pins in port 0')
+    const { appLed, appOut, extFlashCS, sysDbgA, sysDbgB, sysDbgC, sysDbgD, sysLed } = board.pins
+    if ([appLed, appOut, extFlashCS, sysDbgA, sysDbgB, sysDbgC, sysDbgD, sysLed].some(pin => pin < 0 || pin > 11)) {
+        throw new Error('BoardC requires the LED, console, flash CS, and debug pins in port 0')
     }
-
     $using(BoardController)
     $using(Console)
     AppLed.Pin.$$dlg = AppLedPin
@@ -50,7 +53,8 @@ export function em$configure(): void {
     BoardController.Led.$$dlg = SysLed
     DbgA.pin_num.$$val = sysDbgA
     Debug.DbgA.$$dlg = DbgA
-    Debug.DbgB.$$dlg = GpioN
+    DbgB.pin_num.$$val = sysDbgB
+    Debug.DbgB.$$dlg = DbgB
     DbgC.pin_num.$$val = sysDbgC
     Debug.DbgC.$$dlg = DbgC
     DbgD.pin_num.$$val = sysDbgD
@@ -58,10 +62,12 @@ export function em$configure(): void {
     SysLed.Pin.$$dlg = SysLedPin
     SysLed.active_low.$$val = board.activeLowLeds
     SysLedPin.pin_num.$$val = sysLed
-
     BusyWait.scalar.$$val = 2
     Common.BusyWait.$$dlg = BusyWait
+    Common.Idle.$$dlg = Idle
     Common.Mcu.$$dlg = Mcu
+    FlashCsPin.pin_num.$$val = extFlashCS
+    Mcu.FlashCsPin.$$dlg = FlashCsPin
     Common.ConsoleUart.$$dlg = ConsoleUart2
     ConsoleUart2.TxPin.$$dlg = AppOutPin
 }

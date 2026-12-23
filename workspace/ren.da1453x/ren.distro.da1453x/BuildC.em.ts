@@ -28,7 +28,6 @@ export function em$generate() {
         { cpu: 'cortex-m0plus', fpu: false, includeDirs: ['../em.core/em.arch.arm/inc'] },
         '"$OBJCOPY" -O binary "$OUT/main.out" "$OUT/main.out.bin"'
     )
-
     // BootROM loads the image into SysRAM1 before entering startup.
     // Place vectors and code in SysRAM1, data and stack in SysRAM2.
     LinkerC.genScript(
@@ -43,7 +42,6 @@ export function em$generate() {
         [],
         linkerOptions
     )
-
     const tools = $property('em.build.ToolsHome', '').replaceAll('\\', '/').replaceAll("'", "'\\''")
     const suffix = process.platform === 'win32' ? '.exe' : ''
     const out = $outfile('load.sh', 0o755)

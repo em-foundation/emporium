@@ -13,7 +13,6 @@ export namespace em$meta { }
 
 export function em$startup(): void {
     $R.CLK.CLK_PER.$h |= $R.UART2_ENABLE
-
     // 115200 baud at 16 MHz, with 8 data bits, no parity, and one stop bit.
     const data_8_bits = 3
     $R.UART2.UART2_LCR.$h = $R.UART_DLAB | data_8_bits
@@ -22,7 +21,6 @@ export function em$startup(): void {
     $R.UART2.UART2_IER_DLH.$h = 0
     $R.UART2.UART2_LCR.$h = data_8_bits
     $R.UART2.UART2_IER_DLH.$h = 0
-
     TxPin.set()
     TxPin.makeOutput()
     TxPin.functionSelect($R.FUNC_UART2_TX)
