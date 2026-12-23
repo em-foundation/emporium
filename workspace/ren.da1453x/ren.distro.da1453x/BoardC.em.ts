@@ -3,6 +3,7 @@ export const $U = $declare('COMPOSITE')
 
 import * as BoardController from '@em.utils/BoardController.em'
 import * as Common from '@em.mcu/Common.em'
+import * as Console from '@em.lang/Console.em'
 import * as ConsoleUart2 from '@ren.distro.da1453x/ConsoleUart2.em'
 import * as Mcu from '@ren.distro.da1453x/Mcu.em'
 import * as SysLed from '@ren.distro.da1453x/SysLed.em'
@@ -24,6 +25,7 @@ export function em$configure(): void {
     }
 
     $using(BoardController)
+    $using(Console)
     BoardController.Led.$$dlg = SysLed
     SysLed.pin_num.$$val = sysLed
     SysLed.active_low.$$val = board.activeLowLeds
