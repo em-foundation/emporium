@@ -4,4 +4,6 @@ DA14531_PRO_DK:
         appLed: 7
         appOut: 5
         sysDbgA: 11
+        sysDbgC: 6
+        sysDbgD: 8
         sysLed: 9

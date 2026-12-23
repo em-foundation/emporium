@@ -16,6 +16,8 @@ export const AppLed = $clone(LedT)
 export const AppLedPin = $clone(GpioT)
 export const AppOutPin = $clone(GpioT)
 export const DbgA = $clone(GpioT)
+export const DbgC = $clone(GpioT)
+export const DbgD = $clone(GpioT)
 export const SysLed = $clone(LedT)
 export const SysLedPin = $clone(GpioT)
 
@@ -25,6 +27,8 @@ const BRD_DEFAULTS = {
         appLed: <i16>-1,
         appOut: <i16>-1,
         sysDbgA: <i16>-1,
+        sysDbgC: <i16>-1,
+        sysDbgD: <i16>-1,
         sysLed: <i16>-1,
     },
 }
@@ -32,9 +36,9 @@ const BRD_DEFAULTS = {
 export function em$configure(): void {
     if ($isbare()) return
     const board = $board(BRD_DEFAULTS)
-    const { appLed, appOut, sysDbgA, sysLed } = board.pins
-    if ([appLed, appOut, sysDbgA, sysLed].some(pin => pin < 0 || pin > 11)) {
-        throw new Error('BoardC requires AppLed, AppOut, DbgA, and SysLed pins in port 0')
+    const { appLed, appOut, sysDbgA, sysDbgC, sysDbgD, sysLed } = board.pins
+    if ([appLed, appOut, sysDbgA, sysDbgC, sysDbgD, sysLed].some(pin => pin < 0 || pin > 11)) {
+        throw new Error('BoardC requires AppLed, AppOut, DbgA, DbgC, DbgD, and SysLed pins in port 0')
     }
 
     $using(BoardController)
@@ -47,8 +51,10 @@ export function em$configure(): void {
     DbgA.pin_num.$$val = sysDbgA
     Debug.DbgA.$$dlg = DbgA
     Debug.DbgB.$$dlg = GpioN
-    Debug.DbgC.$$dlg = GpioN
-    Debug.DbgD.$$dlg = GpioN
+    DbgC.pin_num.$$val = sysDbgC
+    Debug.DbgC.$$dlg = DbgC
+    DbgD.pin_num.$$val = sysDbgD
+    Debug.DbgD.$$dlg = DbgD
     SysLed.Pin.$$dlg = SysLedPin
     SysLed.active_low.$$val = board.activeLowLeds
     SysLedPin.pin_num.$$val = sysLed
