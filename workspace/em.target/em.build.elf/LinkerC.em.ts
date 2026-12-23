@@ -42,6 +42,45 @@ function genXtraSects(xtra_segs: XtraSeg[]) {
     }
 }
 
+function genOverlays(names: readonly string[]) {
+    if (names.length === 0) return
+    out.addFrag(`
+        |->     __overlay_run = ALIGN(ADDR(.const) + SIZEOF(.const), 4);
+        |->     __overlay_flash = ALIGN(LOADADDR(.data) + SIZEOF(.data), 4);
+        |->     OVERLAY __overlay_run : AT(__overlay_flash) {
+    `)
+    for (const name of names) {
+        out.addText(`        .${name} { *(.overlay.${name}.text .overlay.${name}.rodata) }\n`)
+    }
+    out.addText('    } > IMEM\n')
+}
+
+function genOverlayImages(names: readonly string[]) {
+    for (const name of names) {
+        out.addText(`        . = ALIGN(., 4);\n`)
+        out.addText(`        __overlay_image_${name} = .;\n`)
+        out.addText(`        LONG(LOADADDR(.${name}));\n`)
+        out.addText(`        LONG(ADDR(.${name}));\n`)
+        out.addText(`        LONG(SIZEOF(.${name}));\n`)
+        out.addText(`        LONG(LOADADDR(.${name}_data));\n`)
+        out.addText(`        LONG(ADDR(.${name}_data));\n`)
+        out.addText(`        LONG(SIZEOF(.${name}_data));\n`)
+        out.addText(`        LONG(ADDR(.${name}_bss));\n`)
+        out.addText(`        LONG(SIZEOF(.${name}_bss));\n`)
+    }
+}
+
+function genWritableOverlays(names: readonly string[], kind: 'data' | 'bss', loadAddr: string) {
+    const runAddr = `__overlay_${kind}_run`
+    out.addText(`    ${runAddr} = ALIGN(ADDR(.${kind}) + SIZEOF(.${kind}), 8);\n`)
+    out.addText(`    OVERLAY ${runAddr} : AT(${loadAddr}) {\n`)
+    for (const name of names) {
+        out.addText(`        .${name}_${kind} { *(.overlay.${name}.${kind}) }\n`)
+    }
+    out.addText('    } > DMEM\n')
+    out.addText(`    __overlay_${kind}_end = ALIGN(., 8);\n`)
+}
+
 function genInitArray() {
     out.addFrag(`
         |->         . = ALIGN(., 4);
@@ -52,7 +91,7 @@ function genInitArray() {
     `)
 }
 
-export function genScript(mem_segs: MemSegs, xtra_segs: XtraSeg[] = [], options: { initArray?: boolean, minFlashStack?: u32 } = {}) {
+export function genScript(mem_segs: MemSegs, xtra_segs: XtraSeg[] = [], options: { initArray?: boolean, minFlashStack?: u32, overlayNames?: readonly string[] } = {}) {
     const use_sram = $property('em.build.BootFlash', false)
     if (!use_sram) {
         const stack_top = $sprintf('0x%08x', mem_segs.dmem_flash.orig + mem_segs.dmem_flash.len)
@@ -126,6 +165,7 @@ export function genScript(mem_segs: MemSegs, xtra_segs: XtraSeg[] = [], options:
         }
     } else {
         // use_sram
+        const overlayNames = options.overlayNames ?? []
         const stack_top = $sprintf('0x%08x', mem_segs.dmem_sram.orig + mem_segs.dmem_sram.len)
         const code_copy = mem_segs.cmem_sram.len == 0 ? mem_segs.imem_sram : mem_segs.cmem_sram
         const code_copy_addr = $sprintf('0x%08x', code_copy.orig)
@@ -161,6 +201,7 @@ export function genScript(mem_segs: MemSegs, xtra_segs: XtraSeg[] = [], options:
             |->     .const : AT(__const_load_start__) {
             |->         *(.rodata .rodata.* .constdata .constdata.*)
         `)
+        genOverlayImages(overlayNames)
         if (options.initArray) genInitArray()
         out.addFrag(`
             |->         . = ALIGN(., 4);
@@ -173,12 +214,25 @@ export function genScript(mem_segs: MemSegs, xtra_segs: XtraSeg[] = [], options:
             |->         . = ALIGN(., 4);
             |->     } > DMEM
             |-> 
-            |->     .bss (NOLOAD): {
+        `)
+        if (overlayNames.length > 0) {
+            genOverlays(overlayNames)
+            const lastCodeSection = `.${overlayNames[overlayNames.length - 1]}`
+            out.addText(`    __overlay_data_flash = ALIGN(LOADADDR(${lastCodeSection}) + SIZEOF(${lastCodeSection}), 8);\n`)
+            genWritableOverlays(overlayNames, 'data', '__overlay_data_flash')
+        }
+        const bssAddr = overlayNames.length > 0 ? ' __overlay_data_end' : ''
+        out.addFrag(`
+            |->     .bss${bssAddr} (NOLOAD): {
             |->         *(.bss .bss.*)
             |->         *(.sbss .sbss.*)
             |->         . = ALIGN(., 4);
             |->     } > DMEM
         `)
+        if (overlayNames.length > 0) {
+            genWritableOverlays(overlayNames, 'bss', '__overlay_bss_run')
+        }
+        const heapAddr = overlayNames.length > 0 ? '__overlay_bss_end' : 'ADDR(.bss) + SIZEOF(.bss)'
         genXtraSects(xtra_segs)
         out.addFrag(`
             |->  
@@ -191,7 +245,7 @@ export function genScript(mem_segs: MemSegs, xtra_segs: XtraSeg[] = [], options:
             |->     __data_size__ = SIZEOF(.data) / 4;
             |->     __code_load__ = LOADADDR(.text);
             |->     __code_size__ = ((__data_load__ - __code_load__) / 4);
-            |->     __heap_addr__ = ADDR(.bss) + SIZEOF(.bss);
+            |->     __heap_addr__ = ${heapAddr};
             |->     __stack_top__ = ${stack_top};
             |-> }
         `)

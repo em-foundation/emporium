@@ -48,6 +48,14 @@ export function em$configure() {
 }
 
 export function em$generate() {
+    const overlayNames = new Set<string>()
+    for (const uid of $$used) {
+        const unit = $$units.get(uid)
+        if (unit?.$U.kind !== 'MODULE') continue
+        const overlay = unit.em$meta?.em$overlay
+        if (typeof overlay !== 'string') continue
+        overlayNames.add(overlay)
+    }
     const linkerOptions = CompilerC.genScript({ cpu: 'cortex-m0plus', fpu: false })
     LinkerC.genScript(
         {
@@ -63,7 +71,7 @@ export function em$generate() {
             { name: 'FLASH_RADIO', sect: '.radio_firmware', desc: { orig: 0x0007c000, len: 0x4000 } },
             { name: 'FLASH_CCFG', sect: '.ccfg', desc: { orig: 0x4e020000, len: 0x800 } }
         ],
-        linkerOptions
+        { ...linkerOptions, overlayNames: Array.from(overlayNames) }
     )
     const tools = $property('em.build.ToolsHome', '')
     const dslite =
@@ -74,7 +82,7 @@ export function em$generate() {
                 : 'dslite.sh'
     const out = $outfile('load.sh', 0o755)
     out.addText(
-        `${tools}/ti-uniflash/${dslite} -c ../ti.cc23xx/ti.distro.cc23xx/CC2340R5.ccxml .out/main.out\n`
+        `${tools}/ti-uniflash/${dslite} -c ../ti.cc23xx/ti.distro.cc23xx/CC2340R5.ccxml .out/main.out.hex\n`
     )
     out.close()
 }

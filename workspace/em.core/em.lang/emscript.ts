@@ -1116,8 +1116,9 @@ declare global {
     const c$: typeof em.c$
     const e$: typeof em.e$
     const t$: typeof em.t$
-    const $$tdefs: Map<string, string>
-    const $$units: Map<string, any>
+    const $$tdefs: ReadonlyMap<string, string>
+    const $$units: ReadonlyMap<string, any>
+    const $$used: ReadonlySet<string>
     const __$declare: typeof em.__$declare
 
 }
