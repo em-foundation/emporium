@@ -1,19 +1,7 @@
 #ifndef REN_DA1453X_REGS_HPP
 #define REN_DA1453X_REGS_HPP
 
-#define __NVIC_PRIO_BITS       2U
-#define __Vendor_SysTickConfig 0U
-#define __MPU_PRESENT          0U
-#define __VTOR_PRESENT         0U
-
-typedef enum {
-    NonMaskableInt_IRQn = -14,
-    HardFault_IRQn = -13,
-    SVCall_IRQn = -5,
-    PendSV_IRQn = -2,
-    SysTick_IRQn = -1,
-} IRQn_Type;
-
+#include "../../ren.da1453x/ren.distro.da1453x/inc/da14531.h"
 #include "core_cm0plus.h"
 
 #endif
