@@ -2,9 +2,10 @@ import '@$$emscript'
 export const $U = $declare('MODULE', ConsoleUartI)
 
 import * as ConsoleUartI from '@em.hal/ConsoleUartI.em'
+import * as GpioI from '@em.hal/GpioI.em'
 import * as $R from '@ren.distro.da1453x/REGS.em'
 
-export const pin_num = $config<i16>()
+export const TxPin = $proxy<GpioI.$I>()
 
 export namespace em$meta { }
 
@@ -22,8 +23,9 @@ export function em$startup(): void {
     $R.UART2.UART2_LCR.$h = data_8_bits
     $R.UART2.UART2_IER_DLH.$h = 0
 
-    $R.GPIO.P00_MODE.$[pin_num].$h = $R.DIR_OUTPUT | $R.FUNC_UART2_TX
-    $R.PAD.PAD_LATCH.$h |= $R.PAD_LATCH_EN
+    TxPin.set()
+    TxPin.makeOutput()
+    TxPin.functionSelect($R.FUNC_UART2_TX)
 }
 
 export function put(data: u8): void {
