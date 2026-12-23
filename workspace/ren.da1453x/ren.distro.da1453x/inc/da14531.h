@@ -5,6 +5,10 @@
  *
  * @brief DA14531 register definitions header file.
  *
+ * Emporium compatibility change to SDK6 6.0.24.1464: remove volatile from
+ * unnamed padding bit-fields for Clang C++ compatibility. Field widths and
+ * the qualifiers of named fields are preserved.
+ *
  * Copyright (C) 2019-2025 Renesas Electronics Corporation and/or its affiliates.
  * All rights reserved. Confidential Information.
  *
@@ -363,13 +367,13 @@ struct __BLE_RWBLECNTL_REG
 /*=============================*/
 {
     volatile uint32_t BITFLD_SYNCERR                           : 3;
-    volatile uint32_t                                          : 1;
+    uint32_t                                          : 1;
     volatile uint32_t BITFLD_RXWINSZDEF                        : 4;
     volatile uint32_t BITFLD_RWBLE_EN                          : 1;
     volatile uint32_t BITFLD_ADVERTFILT_EN                     : 1;
-    volatile uint32_t                                          : 2;
-    volatile uint32_t                                          : 2;
-    volatile uint32_t                                          : 2;
+    uint32_t                                          : 2;
+    uint32_t                                          : 2;
+    uint32_t                                          : 2;
     volatile uint32_t BITFLD_HOP_REMAP_DSB                     : 1;
     volatile uint32_t BITFLD_CRC_DSB                           : 1;
     volatile uint32_t BITFLD_WHIT_DSB                          : 1;
@@ -377,11 +381,11 @@ struct __BLE_RWBLECNTL_REG
     volatile uint32_t BITFLD_NESN_DSB                          : 1;
     volatile uint32_t BITFLD_SN_DSB                            : 1;
     volatile uint32_t BITFLD_MD_DSB                            : 1;
-    volatile uint32_t                                          : 1;
+    uint32_t                                          : 1;
     volatile uint32_t BITFLD_SCAN_ABORT                        : 1;
     volatile uint32_t BITFLD_ADVERT_ABORT                      : 1;
     volatile uint32_t BITFLD_RFTEST_ABORT                      : 1;
-    volatile uint32_t                                          : 1;
+    uint32_t                                          : 1;
     volatile uint32_t BITFLD_SWINT_REQ                         : 1;
     volatile uint32_t BITFLD_REG_SOFT_RST                      : 1;
     volatile uint32_t BITFLD_MASTER_TGSOFT_RST                 : 1;
@@ -441,11 +445,11 @@ struct __BLE_RWBLECONF_REG
     volatile uint32_t BITFLD_INTMODE                           : 1;
     volatile uint32_t BITFLD_DMMODE                            : 1;
     volatile uint32_t BITFLD_DECIPHER                          : 1;
-    volatile uint32_t                                          : 1;
+    uint32_t                                          : 1;
     volatile uint32_t BITFLD_CLK_SEL                           : 6;
-    volatile uint32_t                                          : 2;
+    uint32_t                                          : 2;
     volatile uint32_t BITFLD_RFIF                              : 7;
-    volatile uint32_t                                          : 1;
+    uint32_t                                          : 1;
     volatile uint32_t BITFLD_ADD_WIDTH                         : 6;
 };
 #define BUSWIDTH                              (0x0001)
@@ -478,7 +482,7 @@ struct __BLE_INTCNTL_REG
     volatile uint32_t BITFLD_FINETGTIMINTMSK                   : 1;
     volatile uint32_t BITFLD_EVENTAPFAINTMSK                   : 1;
     volatile uint32_t BITFLD_SWINTMSK                          : 1;
-    volatile uint32_t                                          : 5;
+    uint32_t                                          : 5;
     volatile uint32_t BITFLD_CSCNTDEVMSK                       : 1;
 };
 #define CSCNTINTMSK                           (0x0001)
@@ -650,7 +654,7 @@ struct __BLE_CURRENTRXDESCPTR_REG
 /*=============================*/
 {
     volatile uint32_t BITFLD_CURRENTRXDESCPTR                  : 15;
-    volatile uint32_t                                          : 1;
+    uint32_t                                          : 1;
     volatile uint32_t BITFLD_ETPTR                             : 16;
 };
 #define CURRENTRXDESCPTR                      (0x7FFF)
@@ -669,9 +673,9 @@ struct __BLE_DEEPSLCNTL_REG
     volatile uint32_t BITFLD_DEEP_SLEEP_ON                     : 1;
     volatile uint32_t BITFLD_DEEP_SLEEP_CORR_EN                : 1;
     volatile uint32_t BITFLD_SOFT_WAKEUP_REQ                   : 1;
-    volatile uint32_t                                          : 10;
+    uint32_t                                          : 10;
     volatile uint32_t BITFLD_DEEP_SLEEP_STAT                   : 1;
-    volatile uint32_t                                          : 15;
+    uint32_t                                          : 15;
     volatile uint32_t BITFLD_EXTWKUPDSB                        : 1;
 };
 #define DEEP_SLEEP_IRQ_EN                     (0x0003)
@@ -760,16 +764,16 @@ struct __BLE_DIAGCNTL_REG
 /*=============================*/
 {
     volatile uint32_t BITFLD_DIAG0                             : 6;
-    volatile uint32_t                                          : 1;
+    uint32_t                                          : 1;
     volatile uint32_t BITFLD_DIAG0_EN                          : 1;
     volatile uint32_t BITFLD_DIAG1                             : 6;
-    volatile uint32_t                                          : 1;
+    uint32_t                                          : 1;
     volatile uint32_t BITFLD_DIAG1_EN                          : 1;
     volatile uint32_t BITFLD_DIAG2                             : 6;
-    volatile uint32_t                                          : 1;
+    uint32_t                                          : 1;
     volatile uint32_t BITFLD_DIAG2_EN                          : 1;
     volatile uint32_t BITFLD_DIAG3                             : 6;
-    volatile uint32_t                                          : 1;
+    uint32_t                                          : 1;
     volatile uint32_t BITFLD_DIAG3_EN                          : 1;
 };
 #define DIAG0                                 (0x003F)
@@ -905,7 +909,7 @@ struct __BLE_SWPROFILING_REG
 struct __BLE_RADIOCNTL1_REG
 /*=============================*/
 {
-    volatile uint32_t                                          : 16;
+    uint32_t                                          : 16;
     volatile uint32_t BITFLD_XRFSEL                            : 5;
 };
 #define XRFSEL                                (0x1F0000)
@@ -933,7 +937,7 @@ struct __BLE_RADIOPWRUPDN_REG
 {
     volatile uint32_t BITFLD_TXPWRUP                           : 8;
     volatile uint32_t BITFLD_TXPWRDN                           : 4;
-    volatile uint32_t                                          : 4;
+    uint32_t                                          : 4;
     volatile uint32_t BITFLD_RXPWRUP                           : 8;
     volatile uint32_t BITFLD_RTRIP_DELAY                       : 7;
 };
@@ -965,7 +969,7 @@ struct __BLE_ACTSCANSTAT_REG
 /*=============================*/
 {
     volatile uint32_t BITFLD_UPPERLIMIT                        : 9;
-    volatile uint32_t                                          : 7;
+    uint32_t                                          : 7;
     volatile uint32_t BITFLD_BACKOFF                           : 9;
 };
 #define UPPERLIMIT                            (0x01FF)
@@ -1128,15 +1132,15 @@ struct __BLE_RFTESTCNTL_REG
 /*=============================*/
 {
     volatile uint32_t BITFLD_TXLENGTH                          : 9;
-    volatile uint32_t                                          : 2;
+    uint32_t                                          : 2;
     volatile uint32_t BITFLD_TXPKTCNTEN                        : 1;
     volatile uint32_t BITFLD_TXPLDSRC                          : 1;
     volatile uint32_t BITFLD_PRBSTYPE                          : 1;
     volatile uint32_t BITFLD_TXLENGTHSRC                       : 1;
     volatile uint32_t BITFLD_INFINITETX                        : 1;
-    volatile uint32_t                                          : 11;
+    uint32_t                                          : 11;
     volatile uint32_t BITFLD_RXPKTCNTEN                        : 1;
-    volatile uint32_t                                          : 3;
+    uint32_t                                          : 3;
     volatile uint32_t BITFLD_INFINITERX                        : 1;
 };
 #define TXLENGTH                              (0x01FF)
@@ -1184,9 +1188,9 @@ struct __BLE_TIMGENCNTL_REG
 /*=============================*/
 {
     volatile uint32_t BITFLD_PREFETCH_TIME                     : 9;
-    volatile uint32_t                                          : 7;
+    uint32_t                                          : 7;
     volatile uint32_t BITFLD_PREFETCHABORT_TIME                : 10;
-    volatile uint32_t                                          : 5;
+    uint32_t                                          : 5;
     volatile uint32_t BITFLD_APFM_EN                           : 1;
 };
 #define PREFETCH_TIME                         (0x01FF)
@@ -1243,12 +1247,12 @@ struct __BLE_COEXIFCNTL0_REG
 {
     volatile uint32_t BITFLD_COEX_EN                           : 1;
     volatile uint32_t BITFLD_SYNCGEN_EN                        : 1;
-    volatile uint32_t                                          : 2;
+    uint32_t                                          : 2;
     volatile uint32_t BITFLD_WLANRXMSK                         : 2;
     volatile uint32_t BITFLD_WLANTXMSK                         : 2;
-    volatile uint32_t                                          : 8;
+    uint32_t                                          : 8;
     volatile uint32_t BITFLD_WLCTXPRIOMODE                     : 2;
-    volatile uint32_t                                          : 2;
+    uint32_t                                          : 2;
     volatile uint32_t BITFLD_WLCRXPRIOMODE                     : 2;
 };
 #define COEX_EN                               (0x0001)
@@ -1268,11 +1272,11 @@ struct __BLE_COEXIFCNTL1_REG
 /*=============================*/
 {
     volatile uint32_t BITFLD_WLCPDELAY                         : 7;
-    volatile uint32_t                                          : 1;
+    uint32_t                                          : 1;
     volatile uint32_t BITFLD_WLCPDURATION                      : 7;
-    volatile uint32_t                                          : 1;
+    uint32_t                                          : 1;
     volatile uint32_t BITFLD_WLCPTXTHR                         : 5;
-    volatile uint32_t                                          : 3;
+    uint32_t                                          : 3;
     volatile uint32_t BITFLD_WLCPRXTHR                         : 5;
 };
 #define WLCPDELAY                             (0x007F)
@@ -1316,7 +1320,7 @@ struct __BLE_BLEMPRIO0_REG
 struct __BLE_BLEMPRIO1_REG
 /*=============================*/
 {
-    volatile uint32_t                                          : 28;
+    uint32_t                                          : 28;
     volatile uint32_t BITFLD_BLEMDEFAULT                       : 4;
 };
 #define BLEMDEFAULT                           (0xF0000000)
@@ -1334,12 +1338,12 @@ struct __BLE_CNTL2_REG
     volatile uint32_t BITFLD_EMACCERRACK                       : 1;
     volatile uint32_t BITFLD_EMACCERRMSK                       : 1;
     volatile uint32_t BITFLD_BLE_DIAG_OVR                      : 1;
-    volatile uint32_t                                          : 2;
+    uint32_t                                          : 2;
     volatile uint32_t BITFLD_BLE_CLK_STAT                      : 1;
     volatile uint32_t BITFLD_MON_LP_CLK                        : 1;
     volatile uint32_t BITFLD_RADIO_PWRDN_ALLOW                 : 1;
     volatile uint32_t BITFLD_BLE_CLK_SEL                       : 6;
-    volatile uint32_t                                          : 2;
+    uint32_t                                          : 2;
     volatile uint32_t BITFLD_BLE_PTI_SOURCE_SEL                : 1;
     volatile uint32_t BITFLD_BB_ONLY                           : 1;
     volatile uint32_t BITFLD_SW_RPL_SPI                        : 1;
@@ -1375,7 +1379,7 @@ struct __BLE_CNTL2_REG
 struct __BLE_EM_BASE_REG
 /*=============================*/
 {
-    volatile uint32_t                                          : 10;
+    uint32_t                                          : 10;
     volatile uint32_t BITFLD_BLE_EM_BASE_16_10                 : 7;
 };
 #define BLE_EM_BASE_16_10                     (0x1FC00)
@@ -1390,16 +1394,16 @@ struct __BLE_DIAGCNTL2_REG
 /*=============================*/
 {
     volatile uint32_t BITFLD_DIAG4                             : 6;
-    volatile uint32_t                                          : 1;
+    uint32_t                                          : 1;
     volatile uint32_t BITFLD_DIAG4_EN                          : 1;
     volatile uint32_t BITFLD_DIAG5                             : 6;
-    volatile uint32_t                                          : 1;
+    uint32_t                                          : 1;
     volatile uint32_t BITFLD_DIAG5_EN                          : 1;
     volatile uint32_t BITFLD_DIAG6                             : 6;
-    volatile uint32_t                                          : 1;
+    uint32_t                                          : 1;
     volatile uint32_t BITFLD_DIAG6_EN                          : 1;
     volatile uint32_t BITFLD_DIAG7                             : 6;
-    volatile uint32_t                                          : 1;
+    uint32_t                                          : 1;
     volatile uint32_t BITFLD_DIAG7_EN                          : 1;
 };
 #define DIAG4                                 (0x003F)
@@ -1470,9 +1474,9 @@ struct __CLK_AMBA_REG
 /*=============================*/
 {
     volatile uint16_t BITFLD_HCLK_DIV                          : 2;
-    volatile uint16_t                                          : 2;
+    uint16_t                                          : 2;
     volatile uint16_t BITFLD_PCLK_DIV                          : 2;
-    volatile uint16_t                                          : 1;
+    uint16_t                                          : 1;
     volatile uint16_t BITFLD_OTP_ENABLE                        : 1;
 };
 #define HCLK_DIV                              (0x0003)
@@ -1502,13 +1506,13 @@ struct __CLK_PER_REG
 /*=============================*/
 {
     volatile uint16_t BITFLD_TMR_DIV                           : 2;
-    volatile uint16_t                                          : 1;
+    uint16_t                                          : 1;
     volatile uint16_t BITFLD_TMR_ENABLE                        : 1;
     volatile uint16_t BITFLD_WAKEUPCT_ENABLE                   : 1;
     volatile uint16_t BITFLD_I2C_ENABLE                        : 1;
     volatile uint16_t BITFLD_UART2_ENABLE                      : 1;
     volatile uint16_t BITFLD_UART1_ENABLE                      : 1;
-    volatile uint16_t                                          : 2;
+    uint16_t                                          : 2;
     volatile uint16_t BITFLD_SPI_ENABLE                        : 1;
     volatile uint16_t BITFLD_QUAD_ENABLE                       : 1;
 };
@@ -1530,8 +1534,8 @@ struct __CLK_PER_REG
 struct __CLK_RADIO_REG
 /*=============================*/
 {
-    volatile uint16_t                                          : 2;
-    volatile uint16_t                                          : 1;
+    uint16_t                                          : 2;
+    uint16_t                                          : 1;
     volatile uint16_t BITFLD_RFCU_ENABLE                       : 1;
     volatile uint16_t BITFLD_BLE_DIV                           : 2;
     volatile uint16_t BITFLD_BLE_LP_RESET                      : 1;
@@ -1577,7 +1581,7 @@ struct __PMU_CTRL_REG
     volatile uint16_t BITFLD_RESET_ON_WAKEUP                   : 1;
     volatile uint16_t BITFLD_TIM_SLEEP                         : 1;
     volatile uint16_t BITFLD_RADIO_SLEEP                       : 1;
-    volatile uint16_t                                          : 1;
+    uint16_t                                          : 1;
     volatile uint16_t BITFLD_OTP_COPY_DIV                      : 2;
     volatile uint16_t BITFLD_MAP_BANDGAP_EN                    : 1;
 };
@@ -1598,14 +1602,14 @@ struct __SYS_CTRL_REG
 {
     volatile uint16_t BITFLD_REMAP_ADR0                        : 2;
     volatile uint16_t BITFLD_DEV_PHASE                         : 1;
-    volatile uint16_t                                          : 1;
+    uint16_t                                          : 1;
     volatile uint16_t BITFLD_OTP_COPY                          : 1;
-    volatile uint16_t                                          : 1;
+    uint16_t                                          : 1;
     volatile uint16_t BITFLD_OTPC_RESET_REQ                    : 1;
     volatile uint16_t BITFLD_DEBUGGER_ENABLE                   : 2;
-    volatile uint16_t                                          : 1;
+    uint16_t                                          : 1;
     volatile uint16_t BITFLD_TIMEOUT_DISABLE                   : 1;
-    volatile uint16_t                                          : 4;
+    uint16_t                                          : 4;
     volatile uint16_t BITFLD_SW_RESET                          : 1;
 };
 #define REMAP_ADR0                            (0x0003)
@@ -1630,7 +1634,7 @@ struct __SYS_STAT_REG
     volatile uint16_t BITFLD_TIM_IS_DOWN                       : 1;
     volatile uint16_t BITFLD_TIM_IS_UP                         : 1;
     volatile uint16_t BITFLD_DBG_IS_UP                         : 1;
-    volatile uint16_t                                          : 1;
+    uint16_t                                          : 1;
     volatile uint16_t BITFLD_XTAL32M_TRIM_READY                : 1;
     volatile uint16_t BITFLD_XTAL32M_SETTLED                   : 1;
 };
@@ -1797,7 +1801,7 @@ struct __POR_PIN_REG
 /*=============================*/
 {
     volatile uint16_t BITFLD_POR_PIN_SELECT                    : 4;
-    volatile uint16_t                                          : 3;
+    uint16_t                                          : 3;
     volatile uint16_t BITFLD_POR_PIN_POLARITY                  : 1;
 };
 #define POR_PIN_SELECT                        (0x000F)
@@ -2507,7 +2511,7 @@ struct __DMA_REQ_MUX_REG
 {
     volatile uint16_t BITFLD_DMA01_SEL                         : 4;
     volatile uint16_t BITFLD_DMA23_SEL                         : 4;
-    volatile uint16_t                                          : 4;
+    uint16_t                                          : 4;
 };
 #define DMA01_SEL                             (0x000F)
 #define DMA23_SEL                             (0x00F0)
@@ -2525,10 +2529,10 @@ struct __DMA_INT_STATUS_REG
     volatile uint16_t BITFLD_DMA_IRQ_CH1                       : 1;
     volatile uint16_t BITFLD_DMA_IRQ_CH2                       : 1;
     volatile uint16_t BITFLD_DMA_IRQ_CH3                       : 1;
-    volatile uint16_t                                          : 1;
-    volatile uint16_t                                          : 1;
-    volatile uint16_t                                          : 1;
-    volatile uint16_t                                          : 1;
+    uint16_t                                          : 1;
+    uint16_t                                          : 1;
+    uint16_t                                          : 1;
+    uint16_t                                          : 1;
 };
 #define DMA_IRQ_CH0                           (0x0001)
 #define DMA_IRQ_CH1                           (0x0002)
@@ -2548,10 +2552,10 @@ struct __DMA_CLEAR_INT_REG
     volatile uint16_t BITFLD_DMA_RST_IRQ_CH1                   : 1;
     volatile uint16_t BITFLD_DMA_RST_IRQ_CH2                   : 1;
     volatile uint16_t BITFLD_DMA_RST_IRQ_CH3                   : 1;
-    volatile uint16_t                                          : 1;
-    volatile uint16_t                                          : 1;
-    volatile uint16_t                                          : 1;
-    volatile uint16_t                                          : 1;
+    uint16_t                                          : 1;
+    uint16_t                                          : 1;
+    uint16_t                                          : 1;
+    uint16_t                                          : 1;
 };
 #define DMA_RST_IRQ_CH0                       (0x0001)
 #define DMA_RST_IRQ_CH1                       (0x0002)
@@ -2726,7 +2730,7 @@ struct __P00_MODE_REG
 /*=============================*/
 {
     volatile uint16_t BITFLD_PID                               : 5;
-    volatile uint16_t                                          : 3;
+    uint16_t                                          : 3;
     volatile uint16_t BITFLD_PUPD                              : 2;
 };
 #define PID                                   (0x001F)
@@ -2742,7 +2746,7 @@ struct __P01_MODE_REG
 /*=============================*/
 {
     volatile uint16_t BITFLD_PID                               : 5;
-    volatile uint16_t                                          : 3;
+    uint16_t                                          : 3;
     volatile uint16_t BITFLD_PUPD                              : 2;
 };
 #define PID                                   (0x001F)
@@ -2758,7 +2762,7 @@ struct __P02_MODE_REG
 /*=============================*/
 {
     volatile uint16_t BITFLD_PID                               : 5;
-    volatile uint16_t                                          : 3;
+    uint16_t                                          : 3;
     volatile uint16_t BITFLD_PUPD                              : 2;
 };
 #define PID                                   (0x001F)
@@ -2774,7 +2778,7 @@ struct __P03_MODE_REG
 /*=============================*/
 {
     volatile uint16_t BITFLD_PID                               : 5;
-    volatile uint16_t                                          : 3;
+    uint16_t                                          : 3;
     volatile uint16_t BITFLD_PUPD                              : 2;
 };
 #define PID                                   (0x001F)
@@ -2790,7 +2794,7 @@ struct __P04_MODE_REG
 /*=============================*/
 {
     volatile uint16_t BITFLD_PID                               : 5;
-    volatile uint16_t                                          : 3;
+    uint16_t                                          : 3;
     volatile uint16_t BITFLD_PUPD                              : 2;
 };
 #define PID                                   (0x001F)
@@ -2806,7 +2810,7 @@ struct __P05_MODE_REG
 /*=============================*/
 {
     volatile uint16_t BITFLD_PID                               : 5;
-    volatile uint16_t                                          : 3;
+    uint16_t                                          : 3;
     volatile uint16_t BITFLD_PUPD                              : 2;
 };
 #define PID                                   (0x001F)
@@ -2822,7 +2826,7 @@ struct __P06_MODE_REG
 /*=============================*/
 {
     volatile uint16_t BITFLD_PID                               : 5;
-    volatile uint16_t                                          : 3;
+    uint16_t                                          : 3;
     volatile uint16_t BITFLD_PUPD                              : 2;
 };
 #define PID                                   (0x001F)
@@ -2838,7 +2842,7 @@ struct __P07_MODE_REG
 /*=============================*/
 {
     volatile uint16_t BITFLD_PID                               : 5;
-    volatile uint16_t                                          : 3;
+    uint16_t                                          : 3;
     volatile uint16_t BITFLD_PUPD                              : 2;
 };
 #define PID                                   (0x001F)
@@ -2854,7 +2858,7 @@ struct __P08_MODE_REG
 /*=============================*/
 {
     volatile uint16_t BITFLD_PID                               : 5;
-    volatile uint16_t                                          : 3;
+    uint16_t                                          : 3;
     volatile uint16_t BITFLD_PUPD                              : 2;
 };
 #define PID                                   (0x001F)
@@ -2870,7 +2874,7 @@ struct __P09_MODE_REG
 /*=============================*/
 {
     volatile uint16_t BITFLD_PID                               : 5;
-    volatile uint16_t                                          : 3;
+    uint16_t                                          : 3;
     volatile uint16_t BITFLD_PUPD                              : 2;
 };
 #define PID                                   (0x001F)
@@ -2886,7 +2890,7 @@ struct __P010_MODE_REG
 /*=============================*/
 {
     volatile uint16_t BITFLD_PID                               : 5;
-    volatile uint16_t                                          : 3;
+    uint16_t                                          : 3;
     volatile uint16_t BITFLD_PUPD                              : 2;
 };
 #define PID                                   (0x001F)
@@ -2902,7 +2906,7 @@ struct __P011_MODE_REG
 /*=============================*/
 {
     volatile uint16_t BITFLD_PID                               : 5;
-    volatile uint16_t                                          : 3;
+    uint16_t                                          : 3;
     volatile uint16_t BITFLD_PUPD                              : 2;
 };
 #define PID                                   (0x001F)
@@ -2992,7 +2996,7 @@ struct __GP_STATUS_REG
 /*=============================*/
 {
     volatile uint16_t BITFLD_CAL_PHASE                         : 1;
-    volatile uint16_t                                          : 1;
+    uint16_t                                          : 1;
 };
 #define CAL_PHASE                             (0x0001)
 
@@ -3006,9 +3010,9 @@ struct __GP_CONTROL_REG
 /*=============================*/
 {
     volatile uint16_t BITFLD_BLE_WAKEUP_REQ                    : 1;
-    volatile uint16_t                                          : 1;
+    uint16_t                                          : 1;
     volatile uint16_t BITFLD_BLE_WAKEUP_LP_IRQ                 : 1;
-    volatile uint16_t                                          : 1;
+    uint16_t                                          : 1;
     volatile uint16_t BITFLD_CPU_DMA_BUS_PRIO                  : 1;
     volatile uint16_t BITFLD_BLE_TIMER_DATA_CTRL               : 2;
 };
@@ -3747,7 +3751,7 @@ struct __GPIO_IRQ0_IN_SEL_REG
 /*=============================*/
 {
     volatile uint16_t BITFLD_KBRD_IRQ0_SEL                     : 4;
-    volatile uint16_t                                          : 2;
+    uint16_t                                          : 2;
 };
 #define KBRD_IRQ0_SEL                         (0x000F)
 
@@ -3761,7 +3765,7 @@ struct __GPIO_IRQ1_IN_SEL_REG
 /*=============================*/
 {
     volatile uint16_t BITFLD_KBRD_IRQ1_SEL                     : 4;
-    volatile uint16_t                                          : 2;
+    uint16_t                                          : 2;
 };
 #define KBRD_IRQ1_SEL                         (0x000F)
 
@@ -3775,7 +3779,7 @@ struct __GPIO_IRQ2_IN_SEL_REG
 /*=============================*/
 {
     volatile uint16_t BITFLD_KBRD_IRQ2_SEL                     : 4;
-    volatile uint16_t                                          : 2;
+    uint16_t                                          : 2;
 };
 #define KBRD_IRQ2_SEL                         (0x000F)
 
@@ -3789,7 +3793,7 @@ struct __GPIO_IRQ3_IN_SEL_REG
 /*=============================*/
 {
     volatile uint16_t BITFLD_KBRD_IRQ3_SEL                     : 4;
-    volatile uint16_t                                          : 2;
+    uint16_t                                          : 2;
 };
 #define KBRD_IRQ3_SEL                         (0x000F)
 
@@ -3803,7 +3807,7 @@ struct __GPIO_IRQ4_IN_SEL_REG
 /*=============================*/
 {
     volatile uint16_t BITFLD_KBRD_IRQ4_SEL                     : 4;
-    volatile uint16_t                                          : 2;
+    uint16_t                                          : 2;
 };
 #define KBRD_IRQ4_SEL                         (0x000F)
 
@@ -3954,7 +3958,7 @@ struct __OTPC_MODE_REG
 /*=============================*/
 {
     volatile uint32_t BITFLD_OTPC_MODE_MODE                    : 3;
-    volatile uint32_t                                          : 1;
+    uint32_t                                          : 1;
     volatile uint32_t BITFLD_OTPC_MODE_USE_TST_ROW             : 1;
     volatile uint32_t BITFLD_OTPC_MODE_HT_MARG_EN              : 1;
     volatile uint32_t BITFLD_OTPC_MODE_PRG_SEL                 : 2;
@@ -4017,11 +4021,11 @@ struct __OTPC_TIM1_REG
 /*=============================*/
 {
     volatile uint32_t BITFLD_OTPC_TIM1_CC_T_1US                : 7;
-    volatile uint32_t                                          : 1;
+    uint32_t                                          : 1;
     volatile uint32_t BITFLD_OTPC_TIM1_CC_T_20NS               : 2;
-    volatile uint32_t                                          : 2;
+    uint32_t                                          : 2;
     volatile uint32_t BITFLD_OTPC_TIM1_CC_T_RD                 : 3;
-    volatile uint32_t                                          : 1;
+    uint32_t                                          : 1;
     volatile uint32_t BITFLD_OTPC_TIM1_US_T_PL                 : 4;
     volatile uint32_t BITFLD_OTPC_TIM1_US_T_CS                 : 4;
     volatile uint32_t BITFLD_OTPC_TIM1_US_T_CSP                : 7;
@@ -4045,7 +4049,7 @@ struct __OTPC_TIM2_REG
     volatile uint32_t BITFLD_OTPC_TIM2_US_T_PW                 : 5;
     volatile uint32_t BITFLD_OTPC_TIM2_US_T_PWI                : 3;
     volatile uint32_t BITFLD_OTPC_TIM2_US_T_PPR                : 7;
-    volatile uint32_t                                          : 1;
+    uint32_t                                          : 1;
     volatile uint32_t BITFLD_OTPC_TIM2_US_T_PPS                : 5;
     volatile uint32_t BITFLD_OTPC_TIM2_US_T_VDS                : 3;
     volatile uint32_t BITFLD_OTPC_TIM2_US_T_PPH                : 5;
@@ -4070,7 +4074,7 @@ struct __OTPC_TIM2_REG
 struct __OTPC_AHBADR_REG
 /*=============================*/
 {
-    volatile uint32_t                                          : 2;
+    uint32_t                                          : 2;
     volatile uint32_t BITFLD_OTPC_AHBADR                       : 14;
 };
 #define OTPC_AHBADR                           (0xFFFC)
@@ -4291,10 +4295,10 @@ struct __RTC_TIME_REG
     volatile uint32_t BITFLD_RTC_TIME_H_T                      : 4;
     volatile uint32_t BITFLD_RTC_TIME_S_U                      : 4;
     volatile uint32_t BITFLD_RTC_TIME_S_T                      : 3;
-    volatile uint32_t                                          : 1;
+    uint32_t                                          : 1;
     volatile uint32_t BITFLD_RTC_TIME_M_U                      : 4;
     volatile uint32_t BITFLD_RTC_TIME_M_T                      : 3;
-    volatile uint32_t                                          : 1;
+    uint32_t                                          : 1;
     volatile uint32_t BITFLD_RTC_TIME_HR_U                     : 4;
     volatile uint32_t BITFLD_RTC_TIME_HR_T                     : 2;
     volatile uint32_t BITFLD_RTC_TIME_PM                       : 1;
@@ -4325,12 +4329,12 @@ struct __RTC_CALENDAR_REG
     volatile uint32_t BITFLD_RTC_CAL_M_T                       : 1;
     volatile uint32_t BITFLD_RTC_CAL_D_U                       : 4;
     volatile uint32_t BITFLD_RTC_CAL_D_T                       : 2;
-    volatile uint32_t                                          : 2;
+    uint32_t                                          : 2;
     volatile uint32_t BITFLD_RTC_CAL_Y_U                       : 4;
     volatile uint32_t BITFLD_RTC_CAL_Y_T                       : 4;
     volatile uint32_t BITFLD_RTC_CAL_C_U                       : 4;
     volatile uint32_t BITFLD_RTC_CAL_C_T                       : 2;
-    volatile uint32_t                                          : 1;
+    uint32_t                                          : 1;
     volatile uint32_t BITFLD_RTC_CAL_CH                        : 1;
 };
 #define RTC_DAY                               (0x0007)
@@ -4357,10 +4361,10 @@ struct __RTC_TIME_ALARM_REG
     volatile uint32_t BITFLD_RTC_TIME_H_T                      : 4;
     volatile uint32_t BITFLD_RTC_TIME_S_U                      : 4;
     volatile uint32_t BITFLD_RTC_TIME_S_T                      : 3;
-    volatile uint32_t                                          : 1;
+    uint32_t                                          : 1;
     volatile uint32_t BITFLD_RTC_TIME_M_U                      : 4;
     volatile uint32_t BITFLD_RTC_TIME_M_T                      : 3;
-    volatile uint32_t                                          : 1;
+    uint32_t                                          : 1;
     volatile uint32_t BITFLD_RTC_TIME_HR_U                     : 4;
     volatile uint32_t BITFLD_RTC_TIME_HR_T                     : 2;
     volatile uint32_t BITFLD_RTC_TIME_PM                       : 1;
@@ -4384,7 +4388,7 @@ struct __RTC_TIME_ALARM_REG
 struct __RTC_CALENDAR_ALARM_REG
 /*=============================*/
 {
-    volatile uint32_t                                          : 3;
+    uint32_t                                          : 3;
     volatile uint32_t BITFLD_RTC_CAL_M_U                       : 4;
     volatile uint32_t BITFLD_RTC_CAL_M_T                       : 1;
     volatile uint32_t BITFLD_RTC_CAL_D_U                       : 4;
@@ -5227,7 +5231,7 @@ struct __UART_LCR_REG
     volatile uint16_t BITFLD_UART_STOP                         : 1;
     volatile uint16_t BITFLD_UART_PEN                          : 1;
     volatile uint16_t BITFLD_UART_EPS                          : 1;
-    volatile uint16_t                                          : 1;
+    uint16_t                                          : 1;
     volatile uint16_t BITFLD_UART_BC                           : 1;
     volatile uint16_t BITFLD_UART_DLAB                         : 1;
 };
@@ -5247,13 +5251,13 @@ struct __UART_LCR_REG
 struct __UART_MCR_REG
 /*=============================*/
 {
-    volatile uint16_t                                          : 1;
+    uint16_t                                          : 1;
     volatile uint16_t BITFLD_UART_RTS                          : 1;
-    volatile uint16_t                                          : 1;
-    volatile uint16_t                                          : 1;
+    uint16_t                                          : 1;
+    uint16_t                                          : 1;
     volatile uint16_t BITFLD_UART_LB                           : 1;
     volatile uint16_t BITFLD_UART_AFCE                         : 1;
-    volatile uint16_t                                          : 1;
+    uint16_t                                          : 1;
 };
 #define UART_RTS                              (0x0002)
 #define UART_LB                               (0x0010)
@@ -5295,8 +5299,8 @@ struct __UART_LSR_REG
 struct __UART_MSR_REG
 /*=============================*/
 {
-    volatile uint16_t                                          : 1;
-    volatile uint16_t                                          : 3;
+    uint16_t                                          : 1;
+    uint16_t                                          : 3;
     volatile uint16_t BITFLD_UART_CTS                          : 1;
 };
 #define UART_CTS                              (0x0010)
@@ -5840,7 +5844,7 @@ struct __UART2_LCR_REG
     volatile uint16_t BITFLD_UART_STOP                         : 1;
     volatile uint16_t BITFLD_UART_PEN                          : 1;
     volatile uint16_t BITFLD_UART_EPS                          : 1;
-    volatile uint16_t                                          : 1;
+    uint16_t                                          : 1;
     volatile uint16_t BITFLD_UART_BC                           : 1;
     volatile uint16_t BITFLD_UART_DLAB                         : 1;
 };
@@ -5860,7 +5864,7 @@ struct __UART2_LCR_REG
 struct __UART2_MCR_REG
 /*=============================*/
 {
-    volatile uint16_t                                          : 4;
+    uint16_t                                          : 4;
     volatile uint16_t BITFLD_UART_LB                           : 1;
 };
 #define UART_LB                               (0x0010)
@@ -6489,7 +6493,7 @@ struct __WATCHDOG_CTRL_REG
 /*=============================*/
 {
     volatile uint16_t BITFLD_NMI_RST                           : 1;
-    volatile uint16_t                                          : 1;
+    uint16_t                                          : 1;
 };
 #define NMI_RST                               (0x0001)
 
@@ -6645,14 +6649,14 @@ struct __BLE_ADVCHMAP_REG
 struct __RF_ATTR_REG
 /*=============================*/
 {
-    volatile uint32_t                                          : 3;
+    uint32_t                                          : 3;
     volatile uint32_t BITFLD_IFF_POLARITY                      : 1;
-    volatile uint32_t                                          : 1;
-    volatile uint32_t                                          : 1;
-    volatile uint32_t                                          : 2;
+    uint32_t                                          : 1;
+    uint32_t                                          : 1;
+    uint32_t                                          : 2;
     volatile uint32_t BITFLD_RF_BIAS                           : 4;
     volatile uint32_t BITFLD_TIA_BIAS                          : 1;
-    volatile uint32_t                                          : 11;
+    uint32_t                                          : 11;
     volatile uint32_t BITFLD_PA_POWER_SETTING                  : 4;
 };
 #define IFF_POLARITY                          (0x0008)
@@ -6675,13 +6679,13 @@ struct __RF_RADIO_INIT_REG
     volatile uint32_t BITFLD_ADPLLDIG_PWR_SW1_EN               : 1;
     volatile uint32_t BITFLD_ADPLLDIG_LDO_EN_SEL               : 1;
     volatile uint32_t BITFLD_ADPLLDIG_LDO_EN_WR                : 1;
-    volatile uint32_t                                          : 2;
+    uint32_t                                          : 2;
     volatile uint32_t BITFLD_ADPLLDIG_HRESET_N                 : 1;
     volatile uint32_t BITFLD_ADPLLDIG_HCLK_EN                  : 1;
-    volatile uint32_t                                          : 6;
+    uint32_t                                          : 6;
     volatile uint32_t BITFLD_RADIO_REGS_RDY                    : 1;
     volatile uint32_t BITFLD_ADPLLDIG_HCLK_DIS                 : 1;
-    volatile uint32_t                                          : 6;
+    uint32_t                                          : 6;
     volatile uint32_t BITFLD_RADIO_INIT_AUTOCLEAR              : 1;
 };
 #define RADIO_LDO_EN                          (0x0001)
@@ -6736,7 +6740,7 @@ struct __RF_ADPLLDIG_CTRL_REG
 {
     volatile uint32_t BITFLD_OPENLOOP_RDY_SEL                  : 1;
     volatile uint32_t BITFLD_OPENLOOP_RDY_WR                   : 1;
-    volatile uint32_t                                          : 2;
+    uint32_t                                          : 2;
     volatile uint32_t BITFLD_PWR_SW_TIM_CTRL                   : 3;
 };
 #define OPENLOOP_RDY_SEL                      (0x0001)
@@ -6787,7 +6791,7 @@ struct __RF_CAL_CTRL_REG
     volatile uint32_t BITFLD_SO_CAL                            : 1;
     volatile uint32_t BITFLD_EO_CAL                            : 1;
     volatile uint32_t BITFLD_RF_CAL_CTRL_SPARE                 : 1;
-    volatile uint32_t                                          : 1;
+    uint32_t                                          : 1;
     volatile uint32_t BITFLD_DC_OFFSET_CAL_DIS                 : 1;
 };
 #define SO_CAL                                (0x0001)
@@ -6867,7 +6871,7 @@ struct __RF_IFF_CTRL_REG
 /*=============================*/
 {
     volatile uint32_t BITFLD_IF_CAL_TRIM                       : 2;
-    volatile uint32_t                                          : 2;
+    uint32_t                                          : 2;
     volatile uint32_t BITFLD_IF_MUTE                           : 1;
     volatile uint32_t BITFLD_IFF_DCOC_DAC_DIS                  : 1;
     volatile uint32_t BITFLD_RF_IFF_CTRL_SPARE                 : 6;
@@ -6891,7 +6895,7 @@ struct __RF_ADC_CTRL1_REG
 /*=============================*/
 {
     volatile uint32_t BITFLD_ADC_DC_OFFSET_SEL                 : 1;
-    volatile uint32_t                                          : 12;
+    uint32_t                                          : 12;
     volatile uint32_t BITFLD_ADC_MUTE                          : 1;
     volatile uint32_t BITFLD_ADC_SIGN                          : 1;
 };
@@ -6940,7 +6944,7 @@ struct __RF_PA_CTRL_REG
 {
     volatile uint32_t BITFLD_TRIM_DUTY_POS                     : 3;
     volatile uint32_t BITFLD_TRIM_DUTY_NEG                     : 3;
-    volatile uint32_t                                          : 2;
+    uint32_t                                          : 2;
     volatile uint32_t BITFLD_PA_RAMP_STEP_SPEED                : 2;
 };
 #define TRIM_DUTY_POS                         (0x0007)
@@ -6974,7 +6978,7 @@ struct __RF_MIXER_CTRL1_REG
 /*=============================*/
 {
     volatile uint32_t BITFLD_MIXER_IP2_DAC_I_TRIM              : 9;
-    volatile uint32_t                                          : 7;
+    uint32_t                                          : 7;
     volatile uint32_t BITFLD_MIXER_IP2_DAC_Q_TRIM              : 9;
 };
 #define MIXER_IP2_DAC_I_TRIM                  (0x01FF)
@@ -6990,9 +6994,9 @@ struct __RF_MIXER_CTRL2_REG
 /*=============================*/
 {
     volatile uint32_t BITFLD_MIX_CAL_CAP_WR_1M                 : 4;
-    volatile uint32_t                                          : 4;
+    uint32_t                                          : 4;
     volatile uint32_t BITFLD_MIX_CAL_CAP_WR_2M                 : 4;
-    volatile uint32_t                                          : 4;
+    uint32_t                                          : 4;
     volatile uint32_t BITFLD_MIX_CAL_SELECT                    : 1;
 };
 #define MIX_CAL_CAP_WR_1M                     (0x000F)
@@ -7009,7 +7013,7 @@ struct __RF_IO_CTRL_REG
 /*=============================*/
 {
     volatile uint32_t BITFLD_RFIO_TUNE_CAP_TRIM_RX             : 4;
-    volatile uint32_t                                          : 4;
+    uint32_t                                          : 4;
     volatile uint32_t BITFLD_RFIO_TUNE_CAP_TRIM_TX             : 4;
 };
 #define RFIO_TUNE_CAP_TRIM_RX                 (0x000F)
@@ -7067,17 +7071,17 @@ struct __RF_LNA_CTRL3_REG
 /*=============================*/
 {
     volatile uint32_t BITFLD_LNA_TRIM_CASC                     : 3;
-    volatile uint32_t                                          : 1;
+    uint32_t                                          : 1;
     volatile uint32_t BITFLD_LNA_MODE_GAIN0_LP                 : 2;
-    volatile uint32_t                                          : 2;
+    uint32_t                                          : 2;
     volatile uint32_t BITFLD_LNA_MODE_GAIN1_LP                 : 2;
-    volatile uint32_t                                          : 2;
+    uint32_t                                          : 2;
     volatile uint32_t BITFLD_LNA_MODE_GAIN2_LP                 : 2;
-    volatile uint32_t                                          : 2;
+    uint32_t                                          : 2;
     volatile uint32_t BITFLD_LNA_MODE_GAIN3_LP                 : 2;
-    volatile uint32_t                                          : 2;
+    uint32_t                                          : 2;
     volatile uint32_t BITFLD_LNA_MODE_GAIN4_LP                 : 2;
-    volatile uint32_t                                          : 2;
+    uint32_t                                          : 2;
     volatile uint32_t BITFLD_LNA_SPARE                         : 2;
 };
 #define LNA_TRIM_CASC                         (0x0007)
@@ -7165,17 +7169,17 @@ struct __RF_DIAGIRQ_CTRL_REG
     volatile uint32_t BITFLD_DIAG_BUS0_SEL                     : 2;
     volatile uint32_t BITFLD_DIAG_BUS0_BIT_SEL                 : 3;
     volatile uint32_t BITFLD_DIAG_BUS0_EDGE_SEL                : 1;
-    volatile uint32_t                                          : 1;
+    uint32_t                                          : 1;
     volatile uint32_t BITFLD_DIAG_BUS1_IRQ_MASK                : 1;
     volatile uint32_t BITFLD_DIAG_BUS1_SEL                     : 2;
     volatile uint32_t BITFLD_DIAG_BUS1_BIT_SEL                 : 3;
     volatile uint32_t BITFLD_DIAG_BUS1_EDGE_SEL                : 1;
-    volatile uint32_t                                          : 1;
+    uint32_t                                          : 1;
     volatile uint32_t BITFLD_DIAG_BUS2_IRQ_MASK                : 1;
     volatile uint32_t BITFLD_DIAG_BUS2_SEL                     : 2;
     volatile uint32_t BITFLD_DIAG_BUS2_BIT_SEL                 : 3;
     volatile uint32_t BITFLD_DIAG_BUS2_EDGE_SEL                : 1;
-    volatile uint32_t                                          : 1;
+    uint32_t                                          : 1;
     volatile uint32_t BITFLD_DIAG_BUS3_IRQ_MASK                : 1;
     volatile uint32_t BITFLD_DIAG_BUS3_SEL                     : 2;
     volatile uint32_t BITFLD_DIAG_BUS3_BIT_SEL                 : 3;
@@ -7226,9 +7230,9 @@ struct __RF_LDO_CTRL_REG
     volatile uint32_t BITFLD_LDO_DTC_CONT_ENABLE               : 1;
     volatile uint32_t BITFLD_LDO_DCO_LEVEL                     : 3;
     volatile uint32_t BITFLD_LDO_DCO_CONT_ENABLE               : 1;
-    volatile uint32_t                                          : 4;
+    uint32_t                                          : 4;
     volatile uint32_t BITFLD_LDO_VREF_SMPL_TIME                : 5;
-    volatile uint32_t                                          : 3;
+    uint32_t                                          : 3;
     volatile uint32_t BITFLD_LDO_RADIO_HOLD_OVR_VAL            : 1;
     volatile uint32_t BITFLD_LDO_RADIO_HOLD_OVR_EN             : 1;
     volatile uint32_t BITFLD_LDO_DTC_HOLD_OVR_VAL              : 1;
@@ -8600,7 +8604,7 @@ struct __RF_DEM_CTRL_REG
     volatile uint32_t BITFLD_EQUAL_EN                          : 1;
     volatile uint32_t BITFLD_BLE_DDC_EN                        : 1;
     volatile uint32_t BITFLD_IQCORR_EN                         : 1;
-    volatile uint32_t                                          : 1;
+    uint32_t                                          : 1;
     volatile uint32_t BITFLD_AGC_USE_GPIO_IN                   : 1;
     volatile uint32_t BITFLD_IQ_TO_GPIO_EN                     : 1;
 };
@@ -8784,7 +8788,7 @@ struct __RF_AGC_CTRL2_REG
     volatile uint32_t BITFLD_AGCINC_WAIT                       : 2;
     volatile uint32_t BITFLD_AGCDEC_WAIT                       : 2;
     volatile uint32_t BITFLD_AGC_MAX_SETTING                   : 4;
-    volatile uint32_t                                          : 4;
+    uint32_t                                          : 4;
     volatile uint32_t BITFLD_AGCSETTING_SEL                    : 1;
     volatile uint32_t BITFLD_AGCSETTING_WR                     : 4;
     volatile uint32_t BITFLD_EN_FRZ_GAIN                       : 1;
@@ -8827,9 +8831,9 @@ struct __RF_AFC_CTRL_REG
 struct __RF_DC_OFFSET_CTRL1_REG
 /*=============================*/
 {
-    volatile uint32_t                                          : 1;
+    uint32_t                                          : 1;
     volatile uint32_t BITFLD_DCOFFSET_I_WR                     : 8;
-    volatile uint32_t                                          : 1;
+    uint32_t                                          : 1;
     volatile uint32_t BITFLD_DCOFFSET_Q_WR                     : 8;
 };
 #define DCOFFSET_I_WR                         (0x01FE)
@@ -8950,12 +8954,12 @@ struct __RF_DEM_ATTR_REG
     volatile uint32_t BITFLD_RXDATA_INV                        : 1;
     volatile uint32_t BITFLD_DEM_HSI_POL                       : 1;
     volatile uint32_t BITFLD_MATCH0101_TH                      : 4;
-    volatile uint32_t                                          : 1;
+    uint32_t                                          : 1;
     volatile uint32_t BITFLD_AGC_SPEED8M_EN                    : 1;
     volatile uint32_t BITFLD_DCOC_SPEED8M_EN                   : 1;
     volatile uint32_t BITFLD_DCPOLE                            : 2;
     volatile uint32_t BITFLD_RSSI_TH                           : 6;
-    volatile uint32_t                                          : 1;
+    uint32_t                                          : 1;
     volatile uint32_t BITFLD_RFADC_CLK_PHASE                   : 2;
     volatile uint32_t BITFLD_ADDR_TIMEOUT_X2                   : 1;
 };
@@ -9171,9 +9175,9 @@ struct __ADPLL_CN_CTRL_REG
 /*=============================*/
 {
     volatile uint32_t BITFLD_CN                                : 7;
-    volatile uint32_t                                          : 1;
+    uint32_t                                          : 1;
     volatile uint32_t BITFLD_CS                                : 1;
-    volatile uint32_t                                          : 6;
+    uint32_t                                          : 6;
     volatile uint32_t BITFLD_SGN                               : 1;
     volatile uint32_t BITFLD_CH0                               : 13;
 };
@@ -9205,7 +9209,7 @@ struct __ADPLL_FIF_CTRL2_REG
 /*=============================*/
 {
     volatile uint32_t BITFLD_FIFRX_OFFSET                      : 14;
-    volatile uint32_t                                          : 2;
+    uint32_t                                          : 2;
     volatile uint32_t BITFLD_FIFTX                             : 14;
 };
 #define FIFRX_OFFSET                          (0x3FFF)
@@ -9236,11 +9240,11 @@ struct __ADPLL_KDCO_CAL_CTRL2_REG
 /*=============================*/
 {
     volatile uint32_t BITFLD_KMOD_ALPHA_1M                     : 5;
-    volatile uint32_t                                          : 1;
-    volatile uint32_t                                          : 2;
-    volatile uint32_t                                          : 8;
+    uint32_t                                          : 1;
+    uint32_t                                          : 2;
+    uint32_t                                          : 8;
     volatile uint32_t BITFLD_KDCOCN_IC                         : 7;
-    volatile uint32_t                                          : 1;
+    uint32_t                                          : 1;
     volatile uint32_t BITFLD_TKDCOCAL                          : 3;
     volatile uint32_t BITFLD_KDCOLFCALEN                       : 1;
     volatile uint32_t BITFLD_KDCOCALRX                         : 1;
@@ -9290,7 +9294,7 @@ struct __ADPLL_KDTCTDC_CAL_CTRL2_REG
     volatile uint32_t BITFLD_KDTCCALMOD1P                      : 1;
     volatile uint32_t BITFLD_KDTCCAL_INV                       : 1;
     volatile uint32_t BITFLD_KDTCCALLG                         : 3;
-    volatile uint32_t                                          : 1;
+    uint32_t                                          : 1;
     volatile uint32_t BITFLD_KTDCCALEN                         : 1;
     volatile uint32_t BITFLD_PHRDLY                            : 2;
     volatile uint32_t BITFLD_TKDTCCAL                          : 4;
@@ -9319,7 +9323,7 @@ struct __ADPLL_DCOAMP_CAL_CTRL_REG
     volatile uint32_t BITFLD_KMEDIUM                           : 3;
     volatile uint32_t BITFLD_AMPCALEN                          : 1;
     volatile uint32_t BITFLD_DCOAMPTM                          : 1;
-    volatile uint32_t                                          : 8;
+    uint32_t                                          : 8;
     volatile uint32_t BITFLD_DCOAMPIC_HP_RX                    : 4;
     volatile uint32_t BITFLD_DCOAMPIC_HP_TX                    : 4;
     volatile uint32_t BITFLD_DCOAMPIC_LP_RX                    : 4;
@@ -9347,7 +9351,7 @@ struct __ADPLL_TXMOD_CTRL_REG
     volatile uint32_t BITFLD_TX_DATA_INV                       : 1;
     volatile uint32_t BITFLD_MOD_INDEX                         : 2;
     volatile uint32_t BITFLD_EO_PACKET_DIS                     : 1;
-    volatile uint32_t                                          : 1;
+    uint32_t                                          : 1;
     volatile uint32_t BITFLD_TX_MODE                           : 2;
     volatile uint32_t BITFLD_INV_CKMODEXT                      : 1;
 };
@@ -9433,9 +9437,9 @@ struct __ADPLL_ANA_CTRL_REG
     volatile uint32_t BITFLD_DTCOFFSET                         : 7;
     volatile uint32_t BITFLD_DTC_EN                            : 1;
     volatile uint32_t BITFLD_TDC_OFFSET                        : 6;
-    volatile uint32_t                                          : 2;
+    uint32_t                                          : 2;
     volatile uint32_t BITFLD_VPASETTLE                         : 2;
-    volatile uint32_t                                          : 1;
+    uint32_t                                          : 1;
     volatile uint32_t BITFLD_DTC_LDO_DMY                       : 2;
 };
 #define TDC_DTCIN_EN                          (0x0001)
@@ -9464,7 +9468,7 @@ struct __ADPLL_DIV_CTRL_REG
     volatile uint32_t BITFLD_FBDIV_EN                          : 1;
     volatile uint32_t BITFLD_RXDIV_FB_EN_RX                    : 1;
     volatile uint32_t BITFLD_RXDIV_FB_EN_TX                    : 1;
-    volatile uint32_t                                          : 5;
+    uint32_t                                          : 5;
     volatile uint32_t BITFLD_RXDIV_TRIM                        : 9;
     volatile uint32_t BITFLD_TXDIV_TRIM                        : 9;
 };
@@ -9485,9 +9489,9 @@ struct __ADPLL_INIT_CTRL_REG
 {
     volatile uint32_t BITFLD_DCOCOARSEIC                       : 4;
     volatile uint32_t BITFLD_DCOMEDIUMIC                       : 3;
-    volatile uint32_t                                          : 1;
+    uint32_t                                          : 1;
     volatile uint32_t BITFLD_DCOFINEIC                         : 6;
-    volatile uint32_t                                          : 2;
+    uint32_t                                          : 2;
     volatile uint32_t BITFLD_DCOMODIC                          : 13;
 };
 #define DCOCOARSEIC                           (0x000F)
@@ -9534,7 +9538,7 @@ struct __ADPLL_MON_CTRL_REG
     volatile uint32_t BITFLD_ENRFMEAS                          : 1;
     volatile uint32_t BITFLD_RFMEAS_MODE                       : 1;
     volatile uint32_t BITFLD_HOLD_STATE                        : 4;
-    volatile uint32_t                                          : 4;
+    uint32_t                                          : 4;
     volatile uint32_t BITFLD_QUALMONMOD                        : 2;
     volatile uint32_t BITFLD_QUALMONWND                        : 6;
     volatile uint32_t BITFLD_QUALMONTRHLD                      : 6;
@@ -9596,10 +9600,10 @@ struct __ADPLL_OVERRULE_CTRL1_REG
     volatile uint32_t BITFLD_OVR_RDYFORDIV_WR                  : 1;
     volatile uint32_t BITFLD_OVR_DCOAMPHOLD_SEL                : 1;
     volatile uint32_t BITFLD_OVR_DCOAMPHOLD_WR                 : 1;
-    volatile uint32_t                                          : 2;
+    uint32_t                                          : 2;
     volatile uint32_t BITFLD_OVR_DCOAMP_SEL                    : 1;
     volatile uint32_t BITFLD_OVR_DCOAMP_WR                     : 4;
-    volatile uint32_t                                          : 3;
+    uint32_t                                          : 3;
     volatile uint32_t BITFLD_OVR_DTC_OH_SEL                    : 1;
     volatile uint32_t BITFLD_OVR_DTC_OH_WR                     : 7;
 };
@@ -9633,10 +9637,10 @@ struct __ADPLL_OVERRULE_CTRL2_REG
 {
     volatile uint32_t BITFLD_OVR_DCOCOARSE_SEL                 : 1;
     volatile uint32_t BITFLD_OVR_DCOCOARSE_WR                  : 4;
-    volatile uint32_t                                          : 3;
+    uint32_t                                          : 3;
     volatile uint32_t BITFLD_OVR_DCOMEDIUM_SEL                 : 1;
     volatile uint32_t BITFLD_OVR_DCOMEDIUM_WR                  : 3;
-    volatile uint32_t                                          : 4;
+    uint32_t                                          : 4;
     volatile uint32_t BITFLD_OVR_DCOFINE_SEL                   : 1;
     volatile uint32_t BITFLD_OVR_DCOFINE_WR                    : 6;
     volatile uint32_t BITFLD_OVR_DCOMOD_SEL                    : 1;
@@ -9690,7 +9694,7 @@ struct __ADPLL_RFPT_CTRL_REG
     volatile uint32_t BITFLD_RFPT_MUX                          : 4;
     volatile uint32_t BITFLD_INV_CKRFPT                        : 1;
     volatile uint32_t BITFLD_RFPT_RATE                         : 1;
-    volatile uint32_t                                          : 1;
+    uint32_t                                          : 1;
 };
 #define RFPT_MUX                              (0x000F)
 #define INV_CKRFPT                            (0x0010)
@@ -9721,9 +9725,9 @@ struct __ADPLL_ACC_CTRL_REG
 /*=============================*/
 {
     volatile uint32_t BITFLD_CLIP_MOD_TUNE_0_RX                : 13;
-    volatile uint32_t                                          : 3;
+    uint32_t                                          : 3;
     volatile uint32_t BITFLD_CLIP_MOD_TUNE_0_TX                : 13;
-    volatile uint32_t                                          : 2;
+    uint32_t                                          : 2;
     volatile uint32_t BITFLD_EN_CMF_AVG                        : 1;
 };
 #define CLIP_MOD_TUNE_0_RX                    (0x1FFF)
@@ -9744,8 +9748,8 @@ struct __ADPLL_FREQMEAS_RD_REG
     volatile uint32_t BITFLD_PHVSA0                            : 1;
     volatile uint32_t BITFLD_TDCBUB                            : 1;
     volatile uint32_t BITFLD_QUALMONDET                        : 1;
-    volatile uint32_t                                          : 1;
-    volatile uint32_t                                          : 1;
+    uint32_t                                          : 1;
+    uint32_t                                          : 1;
     volatile uint32_t BITFLD_MEASDONE_OUT                      : 1;
 };
 #define FREQDIFF                              (0x7FFFFF)
@@ -9877,9 +9881,9 @@ struct __PATCH_VALID_REG
 struct __PATCH_ADDR0_REG
 /*=============================*/
 {
-    volatile uint32_t                                          : 1;
+    uint32_t                                          : 1;
     volatile uint32_t BITFLD_PATCH_ADDR_C                      : 17;
-    volatile uint32_t                                          : 1;
+    uint32_t                                          : 1;
     volatile uint32_t BITFLD_PATCH_ADDR_19                     : 1;
 };
 #define PATCH_ADDR_C                          (0x3FFFE)
@@ -9894,9 +9898,9 @@ struct __PATCH_ADDR0_REG
 struct __PATCH_ADDR1_REG
 /*=============================*/
 {
-    volatile uint32_t                                          : 1;
+    uint32_t                                          : 1;
     volatile uint32_t BITFLD_PATCH_ADDR_C                      : 17;
-    volatile uint32_t                                          : 1;
+    uint32_t                                          : 1;
     volatile uint32_t BITFLD_PATCH_ADDR_19                     : 1;
 };
 #define PATCH_ADDR_C                          (0x3FFFE)
@@ -9911,9 +9915,9 @@ struct __PATCH_ADDR1_REG
 struct __PATCH_ADDR2_REG
 /*=============================*/
 {
-    volatile uint32_t                                          : 1;
+    uint32_t                                          : 1;
     volatile uint32_t BITFLD_PATCH_ADDR_C                      : 17;
-    volatile uint32_t                                          : 1;
+    uint32_t                                          : 1;
     volatile uint32_t BITFLD_PATCH_ADDR_19                     : 1;
 };
 #define PATCH_ADDR_C                          (0x3FFFE)
@@ -9928,9 +9932,9 @@ struct __PATCH_ADDR2_REG
 struct __PATCH_ADDR3_REG
 /*=============================*/
 {
-    volatile uint32_t                                          : 1;
+    uint32_t                                          : 1;
     volatile uint32_t BITFLD_PATCH_ADDR_C                      : 17;
-    volatile uint32_t                                          : 1;
+    uint32_t                                          : 1;
     volatile uint32_t BITFLD_PATCH_ADDR_19                     : 1;
 };
 #define PATCH_ADDR_C                          (0x3FFFE)
@@ -9945,9 +9949,9 @@ struct __PATCH_ADDR3_REG
 struct __PATCH_ADDR4_REG
 /*=============================*/
 {
-    volatile uint32_t                                          : 1;
+    uint32_t                                          : 1;
     volatile uint32_t BITFLD_PATCH_ADDR_C                      : 17;
-    volatile uint32_t                                          : 1;
+    uint32_t                                          : 1;
     volatile uint32_t BITFLD_PATCH_ADDR_19                     : 1;
 };
 #define PATCH_ADDR_C                          (0x3FFFE)
@@ -9962,9 +9966,9 @@ struct __PATCH_ADDR4_REG
 struct __PATCH_ADDR5_REG
 /*=============================*/
 {
-    volatile uint32_t                                          : 1;
+    uint32_t                                          : 1;
     volatile uint32_t BITFLD_PATCH_ADDR_C                      : 17;
-    volatile uint32_t                                          : 1;
+    uint32_t                                          : 1;
     volatile uint32_t BITFLD_PATCH_ADDR_19                     : 1;
 };
 #define PATCH_ADDR_C                          (0x3FFFE)
@@ -9979,9 +9983,9 @@ struct __PATCH_ADDR5_REG
 struct __PATCH_ADDR6_REG
 /*=============================*/
 {
-    volatile uint32_t                                          : 1;
+    uint32_t                                          : 1;
     volatile uint32_t BITFLD_PATCH_ADDR_C                      : 17;
-    volatile uint32_t                                          : 1;
+    uint32_t                                          : 1;
     volatile uint32_t BITFLD_PATCH_ADDR_19                     : 1;
 };
 #define PATCH_ADDR_C                          (0x3FFFE)
@@ -9996,9 +10000,9 @@ struct __PATCH_ADDR6_REG
 struct __PATCH_ADDR7_REG
 /*=============================*/
 {
-    volatile uint32_t                                          : 1;
+    uint32_t                                          : 1;
     volatile uint32_t BITFLD_PATCH_ADDR_C                      : 17;
-    volatile uint32_t                                          : 1;
+    uint32_t                                          : 1;
     volatile uint32_t BITFLD_PATCH_ADDR_19                     : 1;
 };
 #define PATCH_ADDR_C                          (0x3FFFE)
@@ -10013,9 +10017,9 @@ struct __PATCH_ADDR7_REG
 struct __PATCH_ADDR8_REG
 /*=============================*/
 {
-    volatile uint32_t                                          : 1;
+    uint32_t                                          : 1;
     volatile uint32_t BITFLD_PATCH_ADDR_C                      : 17;
-    volatile uint32_t                                          : 1;
+    uint32_t                                          : 1;
     volatile uint32_t BITFLD_PATCH_ADDR_19                     : 1;
 };
 #define PATCH_ADDR_C                          (0x3FFFE)
@@ -10030,9 +10034,9 @@ struct __PATCH_ADDR8_REG
 struct __PATCH_ADDR9_REG
 /*=============================*/
 {
-    volatile uint32_t                                          : 1;
+    uint32_t                                          : 1;
     volatile uint32_t BITFLD_PATCH_ADDR_C                      : 17;
-    volatile uint32_t                                          : 1;
+    uint32_t                                          : 1;
     volatile uint32_t BITFLD_PATCH_ADDR_19                     : 1;
 };
 #define PATCH_ADDR_C                          (0x3FFFE)
@@ -10047,9 +10051,9 @@ struct __PATCH_ADDR9_REG
 struct __PATCH_ADDR10_REG
 /*=============================*/
 {
-    volatile uint32_t                                          : 1;
+    uint32_t                                          : 1;
     volatile uint32_t BITFLD_PATCH_ADDR_C                      : 17;
-    volatile uint32_t                                          : 1;
+    uint32_t                                          : 1;
     volatile uint32_t BITFLD_PATCH_ADDR_19                     : 1;
 };
 #define PATCH_ADDR_C                          (0x3FFFE)
@@ -10064,9 +10068,9 @@ struct __PATCH_ADDR10_REG
 struct __PATCH_ADDR11_REG
 /*=============================*/
 {
-    volatile uint32_t                                          : 1;
+    uint32_t                                          : 1;
     volatile uint32_t BITFLD_PATCH_ADDR_C                      : 17;
-    volatile uint32_t                                          : 1;
+    uint32_t                                          : 1;
     volatile uint32_t BITFLD_PATCH_ADDR_19                     : 1;
 };
 #define PATCH_ADDR_C                          (0x3FFFE)
@@ -10081,9 +10085,9 @@ struct __PATCH_ADDR11_REG
 struct __PATCH_ADDR12_REG
 /*=============================*/
 {
-    volatile uint32_t                                          : 1;
+    uint32_t                                          : 1;
     volatile uint32_t BITFLD_PATCH_ADDR_C                      : 17;
-    volatile uint32_t                                          : 1;
+    uint32_t                                          : 1;
     volatile uint32_t BITFLD_PATCH_ADDR_19                     : 1;
 };
 #define PATCH_ADDR_C                          (0x3FFFE)
@@ -10098,9 +10102,9 @@ struct __PATCH_ADDR12_REG
 struct __PATCH_ADDR13_REG
 /*=============================*/
 {
-    volatile uint32_t                                          : 1;
+    uint32_t                                          : 1;
     volatile uint32_t BITFLD_PATCH_ADDR_C                      : 17;
-    volatile uint32_t                                          : 1;
+    uint32_t                                          : 1;
     volatile uint32_t BITFLD_PATCH_ADDR_19                     : 1;
 };
 #define PATCH_ADDR_C                          (0x3FFFE)
@@ -10115,9 +10119,9 @@ struct __PATCH_ADDR13_REG
 struct __PATCH_ADDR14_REG
 /*=============================*/
 {
-    volatile uint32_t                                          : 1;
+    uint32_t                                          : 1;
     volatile uint32_t BITFLD_PATCH_ADDR_C                      : 17;
-    volatile uint32_t                                          : 1;
+    uint32_t                                          : 1;
     volatile uint32_t BITFLD_PATCH_ADDR_19                     : 1;
 };
 #define PATCH_ADDR_C                          (0x3FFFE)
@@ -10132,9 +10136,9 @@ struct __PATCH_ADDR14_REG
 struct __PATCH_ADDR15_REG
 /*=============================*/
 {
-    volatile uint32_t                                          : 1;
+    uint32_t                                          : 1;
     volatile uint32_t BITFLD_PATCH_ADDR_C                      : 17;
-    volatile uint32_t                                          : 1;
+    uint32_t                                          : 1;
     volatile uint32_t BITFLD_PATCH_ADDR_19                     : 1;
 };
 #define PATCH_ADDR_C                          (0x3FFFE)
@@ -10149,9 +10153,9 @@ struct __PATCH_ADDR15_REG
 struct __PATCH_ADDR16_REG
 /*=============================*/
 {
-    volatile uint32_t                                          : 1;
+    uint32_t                                          : 1;
     volatile uint32_t BITFLD_PATCH_ADDR_C                      : 17;
-    volatile uint32_t                                          : 1;
+    uint32_t                                          : 1;
     volatile uint32_t BITFLD_PATCH_ADDR_19                     : 1;
 };
 #define PATCH_ADDR_C                          (0x3FFFE)
@@ -10166,9 +10170,9 @@ struct __PATCH_ADDR16_REG
 struct __PATCH_ADDR17_REG
 /*=============================*/
 {
-    volatile uint32_t                                          : 1;
+    uint32_t                                          : 1;
     volatile uint32_t BITFLD_PATCH_ADDR_C                      : 17;
-    volatile uint32_t                                          : 1;
+    uint32_t                                          : 1;
     volatile uint32_t BITFLD_PATCH_ADDR_19                     : 1;
 };
 #define PATCH_ADDR_C                          (0x3FFFE)
@@ -10183,9 +10187,9 @@ struct __PATCH_ADDR17_REG
 struct __PATCH_ADDR18_REG
 /*=============================*/
 {
-    volatile uint32_t                                          : 1;
+    uint32_t                                          : 1;
     volatile uint32_t BITFLD_PATCH_ADDR_C                      : 17;
-    volatile uint32_t                                          : 1;
+    uint32_t                                          : 1;
     volatile uint32_t BITFLD_PATCH_ADDR_19                     : 1;
 };
 #define PATCH_ADDR_C                          (0x3FFFE)
@@ -10200,9 +10204,9 @@ struct __PATCH_ADDR18_REG
 struct __PATCH_ADDR19_REG
 /*=============================*/
 {
-    volatile uint32_t                                          : 1;
+    uint32_t                                          : 1;
     volatile uint32_t BITFLD_PATCH_ADDR_C                      : 17;
-    volatile uint32_t                                          : 1;
+    uint32_t                                          : 1;
     volatile uint32_t BITFLD_PATCH_ADDR_19                     : 1;
 };
 #define PATCH_ADDR_C                          (0x3FFFE)
@@ -10217,9 +10221,9 @@ struct __PATCH_ADDR19_REG
 struct __PATCH_ADDR20_REG
 /*=============================*/
 {
-    volatile uint32_t                                          : 2;
+    uint32_t                                          : 2;
     volatile uint32_t BITFLD_PATCH_ADDR_D                      : 16;
-    volatile uint32_t                                          : 1;
+    uint32_t                                          : 1;
     volatile uint32_t BITFLD_PATCH_ADDR_19                     : 1;
 };
 #define PATCH_ADDR_D                          (0x3FFFC)
@@ -10247,9 +10251,9 @@ struct __PATCH_DATA20_REG
 struct __PATCH_ADDR21_REG
 /*=============================*/
 {
-    volatile uint32_t                                          : 2;
+    uint32_t                                          : 2;
     volatile uint32_t BITFLD_PATCH_ADDR_D                      : 16;
-    volatile uint32_t                                          : 1;
+    uint32_t                                          : 1;
     volatile uint32_t BITFLD_PATCH_ADDR_19                     : 1;
 };
 #define PATCH_ADDR_D                          (0x3FFFC)
@@ -10643,11 +10647,11 @@ struct __TEST_CTRL_REG
     volatile uint16_t BITFLD_SHOW_CLOCKS                       : 1;
     volatile uint16_t BITFLD_SHOW_POWER                        : 1;
     volatile uint16_t BITFLD_SHOW_DCDC                         : 1;
-    volatile uint16_t                                          : 1;
+    uint16_t                                          : 1;
     volatile uint16_t BITFLD_XTAL32M_CAP_TEST_EN               : 1;
     volatile uint16_t BITFLD_LDO_CORE_CAP_BYPASS               : 1;
     volatile uint16_t BITFLD_LDO_CORE_DUMMY_LOAD_ENABLE        : 1;
-    volatile uint16_t                                          : 2;
+    uint16_t                                          : 2;
     volatile uint16_t BITFLD_CP_CAP_BIAS_TRIM                  : 2;
     volatile uint16_t BITFLD_ADPLL_SCAN_TEST_EN                : 1;
     volatile uint16_t BITFLD_ADPLL_SCAN_COMP_EN                : 1;
@@ -10672,7 +10676,7 @@ struct __TEST_CTRL2_REG
 /*=============================*/
 {
     volatile uint16_t BITFLD_ANA_TEST_OUT_SEL                  : 10;
-    volatile uint16_t                                          : 1;
+    uint16_t                                          : 1;
     volatile uint16_t BITFLD_ANA_TEST_OUT_TO_PIN               : 1;
     volatile uint16_t BITFLD_ANA_TEST_OUT_PARAM                : 4;
 };
@@ -10709,7 +10713,7 @@ struct __TEST_CTRL4_REG
 /*=============================*/
 {
     volatile uint16_t BITFLD_RF_TEST_IN_SEL                    : 4;
-    volatile uint16_t                                          : 4;
+    uint16_t                                          : 4;
     volatile uint16_t BITFLD_RF_TEST_IN_PARAM                  : 5;
     volatile uint16_t BITFLD_RF_TEST_IN_TO_PIN                 : 1;
 };
@@ -10793,12 +10797,12 @@ struct __BIST_CTRL_REG
     volatile uint16_t BITFLD_RAM_BIST_CONFIG                   : 2;
     volatile uint16_t BITFLD_ROMBIST_ENABLE                    : 1;
     volatile uint16_t BITFLD_SYSRAM12_BIST_ENABLE              : 1;
-    volatile uint16_t                                          : 1;
+    uint16_t                                          : 1;
     volatile uint16_t BITFLD_ROM_BIST_BUSY                     : 1;
-    volatile uint16_t                                          : 1;
+    uint16_t                                          : 1;
     volatile uint16_t BITFLD_SYSRAM3_BIST_FAIL                 : 1;
     volatile uint16_t BITFLD_SYSRAM3_BIST_BUSY                 : 1;
-    volatile uint16_t                                          : 1;
+    uint16_t                                          : 1;
     volatile uint16_t BITFLD_SYSRAM12_BIST_FAIL                : 1;
     volatile uint16_t BITFLD_SYSRAM12_BIST_BUSY                : 1;
     volatile uint16_t BITFLD_RAM_BIST_PATTERN                  : 2;
@@ -10892,7 +10896,7 @@ struct __RFMON_CTRL_REG
 struct __RFMON_ADDR_REG
 /*=============================*/
 {
-    volatile uint16_t                                          : 2;
+    uint16_t                                          : 2;
     volatile uint16_t BITFLD_RFMON_ADDR                        : 14;
 };
 #define RFMON_ADDR                            (0xFFFC)
@@ -10934,7 +10938,7 @@ struct __RFMON_STAT_REG
 struct __RFMON_CRV_ADDR_REG
 /*=============================*/
 {
-    volatile uint16_t                                          : 2;
+    uint16_t                                          : 2;
     volatile uint16_t BITFLD_RFMON_CRV_ADDR                    : 14;
 };
 #define RFMON_CRV_ADDR                        (0xFFFC)

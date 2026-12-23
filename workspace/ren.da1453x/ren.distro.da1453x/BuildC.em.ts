@@ -22,11 +22,10 @@ export function em$configure() {
 }
 
 export function em$generate() {
-    const linkerOptions = CompilerC.genScript({
-        cpu: 'cortex-m0plus',
-        fpu: false,
-        includeDirs: ['../em.core/em.arch.arm/inc'],
-    })
+    const linkerOptions = CompilerC.genScript(
+        { cpu: 'cortex-m0plus', fpu: false, includeDirs: ['../em.core/em.arch.arm/inc'] },
+        '"$OBJCOPY" -O binary "$OUT/main.out" "$OUT/main.out.bin"'
+    )
 
     // The direct-load layout uses the linker's non-copying code path.
     // Place vectors and code in SysRAM1, data and stack in SysRAM2.
@@ -42,4 +41,12 @@ export function em$generate() {
         [],
         linkerOptions
     )
+
+    const tools = $property('em.build.ToolsHome', '').replaceAll('\\', '/')
+    const ext = process.platform === 'win32' ? '.exe' : 'Exe'
+    const jlink = `${tools}/segger-jlink/JLink${ext}`.replaceAll("'", "'\\''")
+    const out = $outfile('load.sh', 0o755)
+    out.addText(`#!/bin/sh\nset -eu\nJLINK='${jlink}'\n`)
+    out.addFile('../ren.da1453x/ren.distro.da1453x/load-sram.sh')
+    out.close()
 }
