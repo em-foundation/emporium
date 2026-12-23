@@ -10,12 +10,14 @@ export function em$generate() {
 
 export interface SYS_t {
     SET_FREEZE: Pick<$Reg, '$h'>
+    SYS_STAT: Pick<$Reg, '$h'>
 }
 
 export const SYS = {} as SYS_t
 
 export interface GPIO_t {
     P0_SET_DATA: Pick<$Reg, '$h'>
+    P05_MODE: Pick<$Reg, '$h'>
     P09_MODE: Pick<$Reg, '$h'>
 }
 
@@ -27,6 +29,32 @@ export interface PAD_t {
 
 export const PAD = {} as PAD_t
 
+export interface CLK_t {
+    CLK_CTRL: Pick<$Reg, '$h'>
+    CLK_PER: Pick<$Reg, '$h'>
+}
+
+export const CLK = {} as CLK_t
+
+export interface UART2_t {
+    UART2_LCR: Pick<$Reg, '$h'>
+    UART2_DLF: Pick<$Reg, '$h'>
+    UART2_RBR_THR_DLL: Pick<$Reg, '$h'>
+    UART2_IER_DLH: Pick<$Reg, '$h'>
+    UART2_LSR: Pick<$Reg, '$h'>
+}
+
+export const UART2 = {} as UART2_t
+
 export const FRZ_WDOG = 0x8
 export const FUNC_GPIO = 0x0
 export const PAD_LATCH_EN = 0x1
+export const XTAL32M_DISABLE = 0x4
+export const XTAL32M_SETTLED = 0x80
+export const SYS_CLK_SEL = 0x3
+export const RUNNING_AT_XTAL32M = 0x80
+export const UART2_ENABLE = 0x40
+export const UART_DLAB = 0x80
+export const UART_TEMT = 0x40
+export const UART_THRE = 0x20
+export const FUNC_UART2_TX = 0x4

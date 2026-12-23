@@ -1,11 +1,17 @@
 import * as Fs from 'node:fs'
 
 const groups = {
-    SYS: ['SET_FREEZE'],
-    GPIO: ['P0_SET_DATA', 'P09_MODE'],
+    SYS: ['SET_FREEZE', 'SYS_STAT'],
+    GPIO: ['P0_SET_DATA', 'P05_MODE', 'P09_MODE'],
     PAD: ['PAD_LATCH'],
+    CLK: ['CLK_CTRL', 'CLK_PER'],
+    UART2: ['UART2_LCR', 'UART2_DLF', 'UART2_RBR_THR_DLL', 'UART2_IER_DLH', 'UART2_LSR'],
 }
-const fields = ['FRZ_WDOG', 'FUNC_GPIO', 'PAD_LATCH_EN']
+const fields = [
+    'FRZ_WDOG', 'FUNC_GPIO', 'PAD_LATCH_EN',
+    'XTAL32M_DISABLE', 'XTAL32M_SETTLED', 'SYS_CLK_SEL', 'RUNNING_AT_XTAL32M',
+    'UART2_ENABLE', 'UART_DLAB', 'UART_TEMT', 'UART_THRE', 'FUNC_UART2_TX',
+]
 
 const header = Fs.readFileSync('inc/da14531.h', 'utf8')
 const macros = [...header.matchAll(/^[ \t]*#define[ \t]+(\w+)[ \t]+\([ \t]*(0x[\da-f]+|\d+)[ \t]*\)/gim)]
