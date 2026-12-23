@@ -6,6 +6,8 @@ import * as BusyWait from '@em.utils/BusyWait.em'
 import * as Common from '@em.mcu/Common.em'
 import * as Console from '@em.lang/Console.em'
 import * as ConsoleUart2 from '@ren.mcu.da1453x/ConsoleUart2.em'
+import * as Debug from '@em.lang/Debug.em'
+import * as GpioN from '@em.hal/GpioN.em'
 import * as GpioT from '@ren.mcu.da1453x/GpioT.em'
 import * as LedT from '@em.utils/LedT.em'
 import * as Mcu from '@ren.mcu.da1453x/Mcu.em'
@@ -13,6 +15,7 @@ import * as Mcu from '@ren.mcu.da1453x/Mcu.em'
 export const AppLed = $clone(LedT)
 export const AppLedPin = $clone(GpioT)
 export const AppOutPin = $clone(GpioT)
+export const DbgA = $clone(GpioT)
 export const SysLed = $clone(LedT)
 export const SysLedPin = $clone(GpioT)
 
@@ -21,6 +24,7 @@ const BRD_DEFAULTS = {
     pins: {
         appLed: <i16>-1,
         appOut: <i16>-1,
+        sysDbgA: <i16>-1,
         sysLed: <i16>-1,
     },
 }
@@ -28,9 +32,9 @@ const BRD_DEFAULTS = {
 export function em$configure(): void {
     if ($isbare()) return
     const board = $board(BRD_DEFAULTS)
-    const { appLed, appOut, sysLed } = board.pins
-    if ([appLed, appOut, sysLed].some(pin => pin < 0 || pin > 11)) {
-        throw new Error('BoardC requires AppLed, AppOut, and SysLed pins in port 0')
+    const { appLed, appOut, sysDbgA, sysLed } = board.pins
+    if ([appLed, appOut, sysDbgA, sysLed].some(pin => pin < 0 || pin > 11)) {
+        throw new Error('BoardC requires AppLed, AppOut, DbgA, and SysLed pins in port 0')
     }
 
     $using(BoardController)
@@ -40,6 +44,11 @@ export function em$configure(): void {
     AppLedPin.pin_num.$$val = appLed
     AppOutPin.pin_num.$$val = appOut
     BoardController.Led.$$dlg = SysLed
+    DbgA.pin_num.$$val = sysDbgA
+    Debug.DbgA.$$dlg = DbgA
+    Debug.DbgB.$$dlg = GpioN
+    Debug.DbgC.$$dlg = GpioN
+    Debug.DbgD.$$dlg = GpioN
     SysLed.Pin.$$dlg = SysLedPin
     SysLed.active_low.$$val = board.activeLowLeds
     SysLedPin.pin_num.$$val = sysLed

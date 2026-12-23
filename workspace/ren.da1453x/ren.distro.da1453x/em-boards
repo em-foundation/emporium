@@ -3,4 +3,5 @@ DA14531_PRO_DK:
     pins:
         appLed: 7
         appOut: 5
+        sysDbgA: 11
         sysLed: 9
