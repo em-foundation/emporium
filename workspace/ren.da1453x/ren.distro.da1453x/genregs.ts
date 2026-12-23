@@ -2,22 +2,22 @@ import * as Fs from 'node:fs'
 
 const groups = {
     SYS: ['SET_FREEZE', 'SYS_STAT'],
-    GPIO: ['P0_SET_DATA', 'P05_MODE', 'P09_MODE'],
+    GPIO: ['P0_DATA', 'P0_SET_DATA', 'P0_RESET_DATA', 'P00_MODE', 'P05_MODE', 'P09_MODE'],
     PAD: ['PAD_LATCH'],
     CLK: ['CLK_CTRL', 'CLK_PER'],
     UART2: ['UART2_LCR', 'UART2_DLF', 'UART2_RBR_THR_DLL', 'UART2_IER_DLH', 'UART2_LSR'],
 }
 const fields = [
-    'FRZ_WDOG', 'FUNC_GPIO', 'PAD_LATCH_EN',
+    'FRZ_WDOG', 'FUNC_GPIO', 'PAD_LATCH_EN', 'DIR_OUTPUT',
     'XTAL32M_DISABLE', 'XTAL32M_SETTLED', 'SYS_CLK_SEL', 'RUNNING_AT_XTAL32M',
     'UART2_ENABLE', 'UART_DLAB', 'UART_TEMT', 'UART_THRE', 'FUNC_UART2_TX',
 ]
 
 const header = Fs.readFileSync('inc/da14531.h', 'utf8')
-const macros = [...header.matchAll(/^[ \t]*#define[ \t]+(\w+)[ \t]+\([ \t]*(0x[\da-f]+|\d+)[ \t]*\)/gim)]
+const macros = [...header.matchAll(/^[ \t]*#define[ \t]+(\w+)[ \t]+(?:\([ \t]*(0x[\da-f]+|\d+)[ \t]*\)|(0x[\da-f]+|\d+))(?=[ \t]*(?:\/[*\/]|$))/gim)]
 
 function macroValue(name: string) {
-    const values = new Set(macros.filter(match => match[1] === name).map(match => Number(match[2])))
+    const values = new Set(macros.filter(match => match[1] === name).map(match => Number(match[2] ?? match[3])))
     if (values.size !== 1) throw new Error(`Expected one value for ${name}, found ${values.size}`)
     return [...values][0]
 }
@@ -49,7 +49,9 @@ const lines = [
 for (const [group, registers] of Object.entries(groups)) {
     lines.push('', `export interface ${group}_t {`)
     for (const name of registers) {
-        lines.push(`    ${name}: Pick<$Reg, '${registerAccessor(name)}'>`)
+        const type = `Pick<$Reg, '${registerAccessor(name)}'>`
+        const indexed = name === 'P00_MODE' ? ` & { $: ${type}[] }` : ''
+        lines.push(`    ${name}: ${type}${indexed}`)
     }
     lines.push('}', '', `export const ${group} = {} as ${group}_t`)
 }

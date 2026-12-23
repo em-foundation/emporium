@@ -2,6 +2,7 @@ import '@$$emscript'
 export const $U = $declare('COMPOSITE')
 
 import * as ArmStartupC from '@em.arch.arm/StartupC.em'
+import * as BoardC from '@ren.distro.da1453x/BoardC.em'
 import * as IntrVec from '@em.arch.arm/IntrVec.em'
 import * as IsrEmpty from '@em.arch.arm/IsrEmpty.em'
 import * as LinkerC from '@em.build.elf/LinkerC.em'
@@ -12,6 +13,7 @@ import * as StartupC from '@ren.distro.da1453x/StartupC.em'
 
 export function em$configure() {
     $using(ArmStartupC)
+    $using(BoardC)
     $using(CompilerC)
     $using(IntrVec)
     $using(LinkerC)

@@ -16,7 +16,10 @@ export interface SYS_t {
 export const SYS = {} as SYS_t
 
 export interface GPIO_t {
+    P0_DATA: Pick<$Reg, '$h'>
     P0_SET_DATA: Pick<$Reg, '$h'>
+    P0_RESET_DATA: Pick<$Reg, '$h'>
+    P00_MODE: Pick<$Reg, '$h'> & { $: Pick<$Reg, '$h'>[] }
     P05_MODE: Pick<$Reg, '$h'>
     P09_MODE: Pick<$Reg, '$h'>
 }
@@ -49,6 +52,7 @@ export const UART2 = {} as UART2_t
 export const FRZ_WDOG = 0x8
 export const FUNC_GPIO = 0x0
 export const PAD_LATCH_EN = 0x1
+export const DIR_OUTPUT = 0x300
 export const XTAL32M_DISABLE = 0x4
 export const XTAL32M_SETTLED = 0x80
 export const SYS_CLK_SEL = 0x3

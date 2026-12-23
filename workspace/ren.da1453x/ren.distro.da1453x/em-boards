@@ -1,0 +1,5 @@
+DA14531_PRO_DK:
+    activeLowLeds: false
+    pins:
+        appOut: 5
+        sysLed: 9
