@@ -15,10 +15,10 @@
         "js-yaml": "^5.2.1",
         "llvm": "https://github.com/em-foundation/npm-packages/releases/download/resources/llvm-22.1.8.tgz",
         "node-screenshots": "^0.2.8",
-        "segger-jlink": "https://github.com/em-foundation/npm-packages/releases/download/resources/segger-jlink-9.82.0-b.tgz",
+        "segger-jlink": "https://github.com/em-foundation/npm-packages/releases/download/resources/segger-jlink-9.82.0-c.tgz",
         "sprintf-js": "^1.1.3",
-        "srecord": "https://github.com/em-foundation/npm-packages/releases/download/resources/srecord-1.65.0.tgz",
-        "ti-uniflash": "https://github.com/em-foundation/npm-packages/releases/download/resources/ti-uniflash-9.2.0-a.tgz",
+        "srecord": "https://github.com/em-foundation/npm-packages/releases/download/resources/srecord-1.65.0-a.tgz",
+        "ti-uniflash": "https://github.com/em-foundation/npm-packages/releases/download/resources/ti-uniflash-9.2.0-b.tgz",
         "xml2js": "^0.6.2"
     },
     "overrides": {
@@ -27,8 +27,12 @@
         }
     },
     "scripts": {
+        "postinstall": "node scripts/provision-openocd.cjs --optional",
         "start": "node launch.js",
         "qualify": "node test/qualification/qualify.cjs",
-        "qualify-runtime": "node test/qualification/qualify-runtime.cjs"
+        "qualify-runtime": "node test/qualification/qualify-runtime.cjs",
+        "qualify-hardware": "node test/qualification/qualify-hardware.cjs",
+        "discover-hardware": "node test/qualification/discover-hardware.cjs",
+        "register-hardware": "node test/qualification/register-hardware.cjs"
     }
 }
