@@ -256,6 +256,8 @@ export function genScript(mem_segs: MemSegs, xtra_segs: XtraSeg[] = [], options:
             |->     __code_size__ = ((__data_load__ - __code_load__) / 4);
             |->     __heap_addr__ = ${heapAddr};
             |->     __stack_top__ = ${stack_top};
+            |->     __heap_top__ = (__heap_addr__ + (__stack_top__ - __heap_addr__) / 2) & ~3;
+            |->     __stack_bottom__ = __heap_top__;            
             |-> }
         `)
     }
