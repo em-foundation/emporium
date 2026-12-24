@@ -137,10 +137,23 @@ the temporary files. Keep any manually collected device backups private.
   flash/CCFG preservation checks and LED/console/button behavior. A temporary
   software breakpoint at SRAM address 0x20000be8 in `tickCbPrint()` confirmed
   execution in SRAM; the breakpoint was removed and execution resumed.
+  With automatic SRAM routing enabled, the standard Emporium build/load
+  (same ELF SHA-256) and all three runtime checks passed (exit 0).
+  The first independent readback found one anomalous, aligned four-byte
+  difference outside the planned sectors at 0x00072314–0x00072317.
+  The two halted post-load reads and both earlier standalone SRAM backups
+  agreed with the original post-load read outside the erase range. Only
+  the new pre-load snapshot differed. This is consistent with a transient
+  readback anomaly, not proof of its cause. A controlled retest took two
+  identical full main-flash snapshots with halt/wait before and after
+  reloading the same image through Emporium. All 512 KiB of main flash and
+  2 KiB of CCFG matched byte-for-byte before/after; exit 0. Prefer repeated,
+  consistent snapshots when investigating unexpected differences.
 - Ubuntu 24.04 x64: Ex03 build, unchanged UniFlash selection, normal load
   and LED/console/button regression passed.
 - Offline tests (from the repository root):
-  `node --test test/qualification/test-openocd-*.cjs`.
+  `node --test test/qualification/test-openocd-*.cjs` (26/26 passed on
+  the Pi, including the Tcl failure-sequence simulation with `tclsh`).
   Covers provisioning, ELF parsing, boundary/compatibility rejection,
   probe ambiguity, programming failure sequencing and legacy routing.
   Simulated Tcl failure cases do not constitute interrupted-programming
