@@ -11,7 +11,7 @@ neither GitHub Actions workflow invokes this utility.
 | Qualified board | Setup | Programmer | Runtime scope |
 |---|---|---|---|
 | nordic.nrf52://NRF52_DK | nordic.nrf52://flash-llvm | J-Link (explicit serial) | 16 cases |
-| ti.cc23xx://LP_EM_CC2340R5 | ti.cc23xx://flash-llvm | UniFlash/XDS110 (explicit serial) | 16 cases |
+| ti.cc23xx://LP_EM_CC2340R5 | ti.cc23xx://flash-llvm | XDS110 via UniFlash (Linux x64) or OpenOCD (Linux ARM64), explicit serial | 16 cases |
 | nordic.nrf54://NRF54L15_DK | nordic.nrf54://flash-llvm | J-Link (explicit serial) | 16 cases; pin-reset loader, strict SOT ([issue #38](https://github.com/em-foundation/emporium/issues/38)) |
 
 The remaining physical boards and other setups are not yet implemented.
@@ -22,8 +22,9 @@ The RP2040 remains a separate Wokwi suite.
 - Ubuntu/Linux, provisioned EM•porium checkout, Node.js, Git, GNU
   `timeout`, `stty`, `find` and `udevadm`. Validated with Node 24.20.0
   and emscript-cli 26.4.4.
-- Provisioned J-Link Commander or TI UniFlash/DSLite and working USB and
-  serial device permissions. Do not run the runner as root.
+- Provisioned J-Link Commander, TI UniFlash/DSLite (Linux x64), or the pinned
+  OpenOCD package (Linux ARM64 CC2340R5), and working USB and serial device
+  permissions. Do not run the runner as root.
 - The serial console uses 115200 baud, 8N1, no flow control. No Wokwi key
   is needed.
 - Close serial monitors and avoid direct EmScript/IDE build or flash
@@ -107,10 +108,18 @@ npm run qualify-hardware -- --confirm-flash
 **Raspberry Pi / Linux ARM64:** Native ARM64 compiler tools and Nordic
 J-Link operation have been exercised on Raspberry Pi. Provisioning does
 not guarantee that every programmer supports the host architecture.
-The current TI hardware qualification loader requires UniFlash/DSLite;
-native Linux ARM64 UniFlash support remains a limitation. Do not assume
-that installing OpenOCD alone enables TI hardware qualification on an
-ARM64 host.
+The CC2340R5 flash-LLVM qualification path selects the pinned OpenOCD
+loader on Linux ARM64, and retains UniFlash/DSLite on Linux x64.
+The normal npm provisioning installs OpenOCD on supported hosts. If optional
+provisioning reports a warning, retry with `node scripts/provision-openocd.cjs`
+and resolve any errors before running TI qualification. The OpenOCD path
+requires an already compatible target, USB 0451:bef3 CMSIS-DAPv2, and a
+unique eight-character registered serial. See the
+[OpenOCD loader README](../../workspace/ti.cc23xx/ti.distro.cc23xx/README-openocd.md)
+for safety and supported hardware constraints. No fallback to UniFlash,
+factory provisioning, CCFG/radio writes, or SRAM testing is performed.
+The XDS110 firmware commissioning procedure below may still require a
+separate host with working TI tools.
 
 ## Register physical equipment
 
@@ -183,7 +192,7 @@ firmware is obtained from the tools, not the registration. For J-Link use
 the decimal serial number (leading USB zeros are normalized). For XDS110
 discovery accepts case-sensitive alphanumeric serials of one to eight
 characters. Registration and programming require eight characters until
-short-serial DSLite selection is validated. A shorter unregistered spare
+short-serial programmer selection is validated. A shorter unregistered spare
 does not prevent running the registered target. USB IDs are lowercase
 hex VID:PID and the interface is a two-digit lowercase hex string. Interface
 00 was validated for the three pilot boards, but may be different on other
@@ -463,24 +472,37 @@ For each case:
    Invoke the provisioned programming tool directly from the generated
    .emscript directory, not through the generic `emscript load` command.
    Reuse the checked-in J-Link command file (verified exact command sequence)
-   or original TI target configuration. Generate a separate case-local TI
-   configuration with the selected serial. Record the generated loader and
-   both original and effective configurations. No tracked firmware or loader
-   source is modified.
+   or original TI target configuration on the UniFlash path. Generate a
+   separate case-local TI configuration with the selected serial for DSLite.
+   On Linux ARM64 validate the exact OpenOCD shell template and call the
+   checked-in guarded Node helper directly with `--serial` and `--tools-home`.
+   Record the generated loader and original/effective configurations or
+   OpenOCD helper and installed manifest hashes. No tracked firmware or
+   loader source is modified.
 3. Arm the serial capture, rediscover the registered probe/port, and run native
    programmer preflight. J-Link must confirm the requested serial; flash
-   using explicit `-SelectEmuBySN`. TI uses native `xdsdfu -e` enumeration
-   to require one unique match for the registered serial in runtime mode
-   with the expected USB ID. Other XDS110 probes may be connected, including
-   spares with no UART or attached target. DSLite receives the case-local
-   CCXML specifying that serial. Missing, duplicate, malformed or mismatched
-   native identity prevents loading. Do not connect or disconnect probes
+   using explicit `-SelectEmuBySN`. UniFlash uses native `xdsdfu -e`
+   enumeration to require one unique match for the registered serial in
+   runtime mode with the expected USB ID. DSLite receives the case-local
+   CCXML specifying that serial. OpenOCD uses the guarded helper's Linux
+   sysfs enumeration and unique serial selector; its two sessions verify
+   the selected probe and qualified silicon/flash geometry. It verifies
+   the pinned tool payload and checks CCFG and reserved radio flash before
+   programming, then verifies application data and preserved regions before
+   reset/run. Other XDS110 probes may be connected, including spares with no
+   UART or attached target. Missing, duplicate, malformed or mismatched
+   selected identity prevents loading. Do not connect or disconnect probes
    between preflight and load.
 4. Discard and retain old UART traffic before load; verify image hashes,
    invoke the bounded programmer, and check exit status and unchanged images.
    J-Link also confirms its selected serial in the load log; DSLite's detailed
    log must confirm successful driver assignment of the requested serial.
-   This is not automatic MCU identity verification. The raw console
+   OpenOCD must confirm the requested serial in both sessions, both target
+   identity checks, both protected-region checks and successful programming.
+   Its outer load timeout is 270 seconds to accommodate the helper's bounded
+   read-only and program sessions; J-Link and DSLite retain 60 seconds.
+   J-Link/DSLite serial assignment alone is not automatic MCU identity
+   verification. The raw console
    is retained. Locate the first fresh 15-byte SOT; prior printable ASCII/CR/LF
    from a continuous program is retained separately, non-text prefix bytes
    are rejected, and the observed SOT and following payload go to the
@@ -496,9 +518,14 @@ Each invocation creates `test/qualification/results/hardware-*/` with
 probe-preflight logs, generated loader, board/props snapshots, firmware
 HEX, size fields, ELF/HEX hashes, raw `console.bin`, `console-verified.bin`,
 optional `prior-stream.bin`, `preload.bin`, and case-result.json when those
-stages completed. TI cases also retain the serial-selected CCXML and detailed
-DSLite log; original and effective config hashes are recorded, and the
-selected native enumeration record supplies probe firmware provenance.
+stages completed. TI UniFlash cases retain the serial-selected CCXML and
+detailed DSLite log; original and effective config hashes are recorded.
+TI OpenOCD cases retain the sysfs inventory and selected product descriptor
+in probe-preflight.log, helper and installed manifest hashes, and the
+complete two-session load.log with identity and preservation confirmations.
+`loader.backend` distinguishes `jlink`, `dslite` and `openocd`. OpenOCD
+probe firmware is taken from the USB product descriptor when present,
+not inferred from the programmer software version.
 Do not commit these generated results.
 
 Run provenance records source revision and working-tree status, Node/CLI
@@ -524,6 +551,11 @@ sequence or cases not run. Summary includes PASS, FAIL, ERROR, SKIP and
 NOT_RUN. Unexecuted cases are not passes.
 
 ## Validation and limitations
+
+The Linux ARM64 hardware qualification integration has offline regression
+coverage; the physical HelloP pilot and full 16-case TI run remain to be
+validated via this runner. Normal EmScript CLI OpenOCD loading was previously
+validated separately. The runtime verifier and capture deadlines are unchanged.
 
 GC reported 16/16 nRF52 DK passes on the earlier single-board runner, then
 32/32 passes (16 each on nRF52 DK and CC2340 LaunchPad) on the multi-board

@@ -253,7 +253,7 @@ test('TI loader uses case-local selected configuration, hashes it, and keeps ori
   fs.writeFileSync(path.join(gen,'load.sh'),exe+' -c '+tiFile+' .out/main.out');
   fs.writeFileSync(source,template);
   const board={board:tiBoard,probeType:'xds110',probeSerial:'L400ABCD'};
-  const loader=prepareLoader(root,workspace,{'em.build.ToolsHome':tools},board,dir);
+  const loader=prepareLoader(root,workspace,{'em.build.ToolsHome':tools},board,dir,{platform:'linux',arch:'x64'});
   assert.deepEqual(loader.args,['-c',path.join(dir,'CC2340R5-selected.ccxml'),'--log',path.join(dir,'dslite-detail.log'),'.out/main.out']);
   assert.equal(fs.readFileSync(source,'utf8'),template);
   assert.equal(fs.readFileSync(path.join(dir,'CC2340R5.ccxml'),'utf8'),template);
@@ -352,4 +352,96 @@ test('probe selectors target a single registered instance or ordered subset',()=
   assert.deepEqual(selectBoards(args(['--board',nrf54,'--probe','12345678','--confirm-flash']),crossType),[sameSerial]);
   for(const opts of [['--probe'],['--probe',''],['--probe','!bad'],['--probe',a.probeSerial,'--probe',a.probeSerial],['--all','--probe',a.probeSerial]])
     assert.throws(()=>args([...opts,'--confirm-flash']));
+});
+
+const {openocdLoadTemplate,openocdProbeInventory,checkOpenOcdLog}=require('./qualify-hardware.cjs');
+function openocdFixture(t) {
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),"openocd-loader-"));
+  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+  const workspace=path.join(root,'workspace'), gen=path.join(workspace,'.emscript');
+  const tools=path.join(root,'tools'), dir=path.join(root,'out');
+  const helperDir=path.join(workspace,'ti.cc23xx/ti.distro.cc23xx');
+  const repo=path.join(__dirname,'../..');
+  for(const d of [gen,dir,helperDir,path.join(root,'scripts'),path.join(tools,'openocd/bin')])
+    fs.mkdirSync(d,{recursive:true});
+  for(const f of ['openocd-program.cjs','openocd-preflight.cjs','openocd-image.cjs'])
+    fs.copyFileSync(path.join(repo,'workspace/ti.cc23xx/ti.distro.cc23xx',f),path.join(helperDir,f));
+  fs.copyFileSync(path.join(repo,'scripts/provision-openocd.cjs'),path.join(root,'scripts/provision-openocd.cjs'));
+  fs.writeFileSync(path.join(tools,'openocd/bin/openocd'),'',{mode:0o700});
+  fs.writeFileSync(path.join(tools,'openocd/SHA256SUMS'),'fixture');
+  const generated=path.join(gen,'load.sh');
+  // Independently express the BuildC shell template instead of using the runner's generator.
+  const expected=['#!/bin/sh','set -e','case "$0" in */*) cd "${0%/*}" ;; esac',
+    "exec node ../ti.cc23xx/ti.distro.cc23xx/openocd-program.cjs .out/main.out --tools-home '"+tools+"'"].join('\n');
+  fs.writeFileSync(generated,expected+'\n');
+  const board={board:tiBoard,setup:'ti.cc23xx://flash-llvm',probeType:'xds110',probeSerial:'L400ABCD',usbId:'0451:bef3'};
+  const props={'em.build.ToolsHome':tools};
+  const host={platform:'linux',arch:'arm64'};
+  return {root,workspace,gen,tools,dir,helperDir,generated,expected,board,props,host,
+    prepare:(b=board,h=host,p=props)=>prepareLoader(root,workspace,p,b,dir,h)};
+}
+test('ARM64 OpenOCD route uses explicit serial, no UniFlash, exact generated template and helper hashes',t=>{
+  const f=openocdFixture(t), loader=f.prepare();
+  assert.equal(loader.type,'openocd');
+  assert.equal(loader.exe,process.execPath);
+  assert.equal(loader.cwd,f.gen);
+  assert.deepEqual(loader.args,[path.join(f.helperDir,'openocd-program.cjs'),'.out/main.out','--tools-home',f.tools,'--serial',f.board.probeSerial]);
+  assert.equal(loader.timeoutSeconds,270);
+  assert.equal(Object.keys(loader.helperHashes).length,5);
+  assert.equal(fs.readFileSync(path.join(f.dir,'generated-load.sh'),'utf8'),f.expected+'\n');
+  assert.equal(loader.xdsdfu,undefined);
+  assert.equal(loader.effectiveConfig,undefined);
+  checkLoaderConfig(loader);
+  fs.appendFileSync(path.join(f.helperDir,'openocd-image.cjs'),'\n');
+  assert.throws(()=>checkLoaderConfig(loader),/OpenOCD helper or manifest changed/);
+});
+test('ARM64 loader rejects wrong host/template/board setup/serial, missing tools and wrong ToolsHome',t=>{
+  const f=openocdFixture(t);
+  assert.throws(()=>f.prepare(f.board,{platform:'linux',arch:'x64'}),/vetted template/);
+  assert.throws(()=>f.prepare({...f.board,setup:'ti.cc23xx://sram-llvm'}),/flash-llvm/);
+  assert.throws(()=>f.prepare({...f.board,usbId:'0451:bef4'}),/qualified XDS110/);
+  assert.throws(()=>f.prepare({...f.board,probeSerial:'L1234'}),/eight-character/);
+  assert.throws(()=>f.prepare(f.board,f.host,{'em.build.ToolsHome':'/other'}),/Unexpected ToolsHome/);
+  for(const modified of [f.expected+'\necho altered',f.expected.replace('.out/main.out','other.elf'),f.expected.replace('exec node','node'),
+    f.tools+'/-c ../ti.cc23xx/ti.distro.cc23xx/CC2340R5.ccxml .out/main.out']){
+    fs.writeFileSync(f.generated,modified);
+    assert.throws(()=>f.prepare(),/vetted OpenOCD template/);
+  }
+  fs.writeFileSync(f.generated,f.expected);
+  fs.rmSync(path.join(f.tools,'openocd/bin/openocd'));
+  assert.throws(()=>f.prepare(),/ENOENT/);
+  assert.ok(openocdLoadTemplate("/has space/it's/tools").endsWith("'"+"/has space/it"+"'"+"\\"+"''"+"s/tools"+"'"));
+});
+test('OpenOCD sysfs preflight uniquely selects registered probe and records descriptor firmware',t=>{
+  const f=openocdFixture(t),loader=f.prepare(),usb=path.join(f.root,'usb');
+  const device=(loc,serial,pid='bef3',product='XDS110 (03.00.00.38) Embed with CMSIS-DAP')=>{
+    const d=path.join(usb,loc);fs.mkdirSync(d,{recursive:true});
+    for(const [name,value] of Object.entries({idVendor:'0451',idProduct:pid,serial,product}))fs.writeFileSync(path.join(d,name),value);
+  };
+  device('1-1','L200ABCD');device('1-2','L400ABCD');
+  const {inventory,provenance}=openocdProbeInventory(loader,f.board,usb);
+  assert.equal(inventory.selected.location,'1-2');
+  assert.equal(provenance.firmwareVersion,'03.00.00.38');
+  assert.equal(provenance.nativeProbeCount,2);
+  assert.equal(provenance.enumerationSource,'linux-sysfs');
+  fs.rmSync(path.join(usb,'1-2/product'));
+  assert.equal(openocdProbeInventory(loader,f.board,usb).provenance.firmwareVersion,null);
+  device('1-3','L400ABCD');
+  assert.throws(()=>openocdProbeInventory(loader,f.board,usb),/exactly once/);
+  fs.rmSync(path.join(usb,'1-3'),{recursive:true});
+  fs.writeFileSync(path.join(usb,'1-2/idProduct'),'bef4');
+  assert.throws(()=>openocdProbeInventory(loader,f.board,usb),/qualified/);
+  fs.rmSync(path.join(usb,'1-2'),{recursive:true});
+  assert.throws(()=>openocdProbeInventory(loader,f.board,usb),/exactly once/);
+});
+test('OpenOCD success evidence requires both serials, both target checks and ordered protection/program markers',()=>{
+  const line='Info : Using CMSIS-DAPv2 interface with VID:PID=0x0451:0xbef3, serial=L400ABCD';
+  const log=['Open On-Chip Debugger 0.12.0+dev-2761',line,'EM_CC2340_TARGET_OK',line,
+    'EM_CC2340_TARGET_OK','EM_CC2340_PROTECTED_OK','EM_CC2340_PROTECTED_OK','EM_CC2340_PROGRAM_OK'].join('\n');
+  checkOpenOcdLog(log,'L400ABCD');
+  assert.equal(readProgrammerVersion('openocd',log),'0.12.0+dev-2761');
+  for(const bad of [log.replace(line,'wrong'),log.replace('serial=L400ABCD','serial=L200ABCD'),
+    log.replace('0xbef3','0xbef4'),log.replace('EM_CC2340_TARGET_OK',''),log.replace('EM_CC2340_PROTECTED_OK',''),
+    log.replace('EM_CC2340_PROGRAM_OK',''),log+'\n'+line,log+'\nEM_CC2340_PROTECTED_OK'])
+    assert.throws(()=>checkOpenOcdLog(bad,'L400ABCD'));
 });

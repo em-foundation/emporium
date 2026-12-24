@@ -20,6 +20,8 @@ const LOADERS = Object.freeze({
     file: '../ti.cc23xx/ti.distro.cc23xx/CC2340R5.ccxml' },
 });
 const BAUD = 115200;
+const OPENOCD_HELPER = '../ti.cc23xx/ti.distro.cc23xx/openocd-program.cjs';
+const USB_ROOT = '/sys/bus/usb/devices';
 // Conservative initial capture windows, measured AFTER the programming tool exits.
 // Capture also runs throughout loading, and never strips post-load bytes.
 const POLICY = Object.freeze({
@@ -143,7 +145,7 @@ async function captureLoad(port, loader, cwd, dir, env, c, sot, beforeLoad) {
     // Drain any traffic received during native probe validation before programming.
     discarded += drain(fd, before, LIMIT - discarded);
     fs.closeSync(before); before = undefined;
-    pending = runCli(loader.exe, loader.args, loader.cwd, path.join(dir, 'load.log'), env, 60);
+    pending = runCli(loader.exe, loader.args, loader.cwd, path.join(dir, 'load.log'), env, loader.timeoutSeconds || 60);
     pending.then(r => { load = r; }, e => { captureError = e; });
     let end = null, settled = null, observedReports = 0, changed = -1;
     let stopReason = 'deadline';
@@ -320,6 +322,9 @@ function checkLoaderConfig(loader) {
   check(sha(loader.source)===loader.sourceSha256,'Programmer configuration changed');
   if(loader.type==='xds110')
     check(sha(loader.effectiveConfig)===loader.effectiveConfigSha256,'Serial-selected TI configuration changed');
+  if(loader.type==='openocd')
+    for(const [file, digest] of Object.entries(loader.helperHashes))
+      check(sha(file)===digest,'OpenOCD helper or manifest changed: '+file);
 }
 // DSLite detailed logs record assignment of the configured serial to its
 // driver. This is evidence of the selection request, not MCU identification.
@@ -330,12 +335,37 @@ function checkXdsDriverSerial(log, serial) {
     calls.every(m=>m[1]===serial) && accepts.every(m=>m[1]===serial && m[2]==='1'),
     'DSLite log did not confirm requested XDS110 serial assignment');
 }
-function prepareLoader(root, workspace, props, b, dir) {
+// Match the checked-in BuildC generator exactly; never execute generated shell text.
+function openocdLoadTemplate(tools) {
+  const quoted = "'" + tools.replaceAll("'", "'\\''") + "'";
+  return '#!/bin/sh\nset -e\ncase "$0" in */*) cd "${0%/*}" ;; esac\nexec node ' +
+    OPENOCD_HELPER + ' .out/main.out --tools-home ' + quoted;
+}
+function prepareLoader(root, workspace, props, b, dir, host={platform:process.platform,arch:process.arch}) {
   const spec=LOADERS[b.board], tools=path.join(root,'tools'), gen=path.join(workspace,'.emscript');
   check(spec && spec.type===b.probeType,'Unsupported board/probe combination');
   check(props['em.build.ToolsHome']===tools,'Unexpected ToolsHome; refusing to load');
-  const exe=path.join(tools,spec.type==='jlink'?'segger-jlink/JLinkExe':'ti-uniflash/dslite-Cortex_M0P.sh');
   const generated=fs.readFileSync(path.join(gen,'load.sh'),'utf8').trim();
+  if (spec.type==='xds110' && host.platform==='linux' && host.arch==='arm64') {
+    check(b.board==='ti.cc23xx://LP_EM_CC2340R5' && b.setup==='ti.cc23xx://flash-llvm',
+      'OpenOCD qualification supports only the registered CC2340R5 flash-llvm setup');
+    check(b.usbId==='0451:bef3' && /^[A-Za-z0-9]{8}$/.test(b.probeSerial),
+      'OpenOCD requires the qualified XDS110 USB ID and eight-character serial');
+    check(generated===openocdLoadTemplate(tools),'Generated load.sh differs from vetted OpenOCD template; refusing to load: '+generated);
+    const source=path.resolve(gen,OPENOCD_HELPER);
+    const helperFiles=[source,path.join(path.dirname(source),'openocd-preflight.cjs'),
+      path.join(path.dirname(source),'openocd-image.cjs'),path.join(root,'scripts/provision-openocd.cjs'),
+      path.join(tools,'openocd/SHA256SUMS')];
+    fs.accessSync(path.join(tools,'openocd/bin/openocd'),fs.constants.X_OK);
+    const helperHashes=Object.fromEntries(helperFiles.map(file=>[file,sha(file)]));
+    fs.copyFileSync(path.join(gen,'load.sh'),path.join(dir,'generated-load.sh'));
+    // The helper owns all silicon/flash guards and payload integrity checks.
+    // Its read-only (60s) and program (180s) sessions need a larger outer deadline.
+    return {exe:process.execPath,cwd:gen,source,sourceSha256:helperHashes[source],type:'openocd',
+      helperHashes,timeoutSeconds:270,
+      args:[source,'.out/main.out','--tools-home',tools,'--serial',b.probeSerial]};
+  }
+  const exe=path.join(tools,spec.type==='jlink'?'segger-jlink/JLinkExe':'ti-uniflash/dslite-Cortex_M0P.sh');
   const expected=exe+(spec.type==='jlink'?' -CommandFile '+spec.file:' -c '+spec.file+' .out/main.out');
   check(generated===expected,'Generated load.sh differs from vetted template; refusing to load: '+generated);
   const source=path.resolve(gen,spec.file);
@@ -378,8 +408,35 @@ function readProbeProvenance(type, log, physicalProbeModel=null) {
 }
 function readProgrammerVersion(type, log) {
   if(type==='jlink') return readProbeProvenance(type,log).programmerSoftwareVersion;
+  if(type==='openocd') return log.match(/^Open On-Chip Debugger\s+([^\s]+)/m)?.[1]||null;
   // DSLite version is not always printed; do not infer it from probe firmware.
   return log.match(/\b(?:DSLite|UniFlash)(?:\s+version|\s+v)\s*[:=]?\s*(\d+(?:\.\d+)+)/i)?.[1]||null;
+}
+// No UniFlash dependency on ARM64. Reuse the same native USB selector as
+// the guarded helper, which repeats identity checks before any erase.
+function openocdProbeInventory(loader,b,usbRoot=USB_ROOT) {
+  const {scanXds110,selectProbe}=require(path.join(path.dirname(loader.source),'openocd-preflight.cjs'));
+  const devices=scanXds110(usbRoot), probe=selectProbe(devices,b.probeSerial);
+  check(probe.vendor+':'+probe.product===b.usbId,'OpenOCD USB ID differs from registration');
+  let product=null;
+  try { product=fs.readFileSync(path.join(usbRoot,probe.location,'product'),'utf8').trim(); }
+  catch(e) { if(e.code!=='ENOENT') throw e; }
+  const version=product?.match(/XDS110\s*\((\d+(?:\.\d+)+)\)/i)?.[1]||null;
+  return {inventory:{devices,selected:probe,usbProduct:product},
+    provenance:{physicalProbeModel:b.physicalProbeModel||null,reportedModel:product,
+      firmwareDescription:product,firmwareVersion:version,firmwareBuild:null,hardwareVersion:null,
+      programmerSoftwareVersion:null,dllVersion:null,nativeProbeCount:devices.length,
+      usbLocation:probe.location,enumerationSource:'linux-sysfs'}};
+}
+function checkOpenOcdLog(log,serial) {
+  const connections=[...log.matchAll(/Using CMSIS-DAPv2 interface with VID:PID=0x([0-9a-f]{4}):0x([0-9a-f]{4}), serial=([^\s]+)/g)];
+  check(connections.length===2 && connections.every(m=>m[1]==='0451'&&m[2]==='bef3'&&m[3]===serial),
+    'OpenOCD log did not confirm requested XDS110 in both sessions');
+  const markers=log.split(/\r?\n/).map(l=>l.trim()).filter(l=>
+    ['EM_CC2340_TARGET_OK','EM_CC2340_PROTECTED_OK','EM_CC2340_PROGRAM_OK'].includes(l));
+  check(markers.filter(l=>l==='EM_CC2340_TARGET_OK').length===2 &&
+    markers.filter(l=>l!=='EM_CC2340_TARGET_OK').join(' ')==='EM_CC2340_PROTECTED_OK EM_CC2340_PROTECTED_OK EM_CC2340_PROGRAM_OK',
+    'OpenOCD log missing target, protected-region or successful-programming evidence');
 }
 function preflight(root, config, b, loader, dir, env) {
   const current=discover(root,config,env).boards.filter(x=>x.probeType===b.probeType && x.probeSerial===b.probeSerial);
@@ -387,6 +444,13 @@ function preflight(root, config, b, loader, dir, env) {
     current[0].port===b.port && current[0].resolvedPort===b.resolvedPort && current[0].usbId===b.usbId,
     'Board/serial identity changed since discovery');
   checkLoaderConfig(loader);
+  if(loader.type==='openocd') {
+    const {inventory,provenance}=openocdProbeInventory(loader,b);
+    fs.writeFileSync(path.join(dir,'probe-preflight.log'),JSON.stringify(inventory,null,2)+'\n');
+    check(fs.realpathSync(b.port)===b.resolvedPort,'Serial device changed during preflight');
+    checkLoaderConfig(loader);
+    return provenance;
+  }
   const exe=loader.type==='jlink'?loader.exe:loader.xdsdfu;
   const args=loader.type==='jlink'?['-NoGui','1','-AutoConnect','0','-SelectEmuBySN',b.probeSerial]:['-e'];
   const p=spawnSync(exe,args,{cwd:loader.cwd,env,encoding:'utf8',timeout:20000,
@@ -451,6 +515,8 @@ async function runCase(c, result, ctx) {
     const loader=prepareLoader(root,workspace,props,board,dir);
     result.loader={ exe:loader.exe, args:loader.args, cwd:loader.cwd,
       configSha256:loader.sourceSha256, selection:'explicit-serial',
+      backend:loader.type==='xds110'?'dslite':loader.type,
+      ...(loader.type==='openocd'?{helperHashes:loader.helperHashes,timeoutSeconds:loader.timeoutSeconds}:{}),
       ...(loader.type==='xds110'?{effectiveConfig:loader.effectiveConfig,
         effectiveConfigSha256:loader.effectiveConfigSha256,detailLog:loader.detailLog}: {}) };
     saveCase();
@@ -473,6 +539,12 @@ async function runCase(c, result, ctx) {
     if (loader.type==='jlink') {
       const selected=log.match(/^S\/N:\s*(\d+)\s*$/m);
       check(selected && selected[1]===board.probeSerial,'Programmer log did not confirm selected J-Link serial');
+    } else if(loader.type==='openocd') {
+      checkOpenOcdLog(log,board.probeSerial);
+      result.loader.serialAssignmentConfirmed=true;
+      result.loader.targetIdentityConfirmed=true;
+      result.loader.protectedRegionsVerified=true;
+      checkLoaderConfig(loader);
     } else {
       checkXdsDriverSerial(fs.readFileSync(loader.detailLog,'utf8'),board.probeSerial);
       result.loader.serialAssignmentConfirmed=true;
@@ -570,5 +642,5 @@ async function main(argv) {
 }
 if (require.main === module) main(process.argv.slice(2)).then(code=>{ process.exitCode=code; })
   .catch(e=>{ console.error('Hardware qualification error: '+e.message); process.exitCode=2; });
-module.exports={frame,reportCount,analyzeCapture,captureLoad,prepareLoader,preflight,args,selectCaseIds,boardSelectionMode,selectBoards,readProbeProvenance,readProgrammerVersion,selectXdsConfig,selectXdsProbe,checkLoaderConfig,checkXdsDriverSerial};
+module.exports={frame,reportCount,analyzeCapture,captureLoad,prepareLoader,preflight,args,selectCaseIds,boardSelectionMode,selectBoards,readProbeProvenance,readProgrammerVersion,selectXdsConfig,selectXdsProbe,checkLoaderConfig,checkXdsDriverSerial,openocdLoadTemplate,openocdProbeInventory,checkOpenOcdLog};
 
