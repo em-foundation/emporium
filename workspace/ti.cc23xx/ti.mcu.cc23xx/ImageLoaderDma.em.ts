@@ -49,6 +49,21 @@ export function em$startup(): void {
 }
 
 export function load(handle: opaq_t): void {
+    const plan = $cast2<ptr_t<u32>>($cast2<u32>(handle))
+    if (plan[2] == 0) return
+    $R.DMA.CLEARCHANNELEN.$$ = CHANNEL_MASK
+    $R.DMA.CLEARCHNLPRIALT.$$ = CHANNEL_MASK
+    $R.DMA.REQDONE.$$ = CHANNEL_MASK
+    for (const i of $range(DESC_WORDS)) {
+        control[DESC + i] = plan[i]
+    }
+    e$`__DMB()`
+    $R.DMA.SETCHANNELEN.$$ = CHANNEL_MASK
+    $R.DMA.SOFTREQ.$$ = CHANNEL_MASK
+    while (($R.DMA.SETCHANNELEN.$$ & CHANNEL_MASK) && !($R.DMA.ERROR.$$ & $R.DMA_ERROR_STATUS)) { }
+    if ($R.DMA.ERROR.$$ & $R.DMA_ERROR_STATUS) fail()
+    e$`__DMB()`
+    $R.DMA.REQDONE.$$ = CHANNEL_MASK
 }
 
 export function prepare(image: $$<T.ImageDesc>): opaq_t {
