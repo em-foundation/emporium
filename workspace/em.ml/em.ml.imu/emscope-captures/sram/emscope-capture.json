@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "program": "em.ml.deepgate.imu/StagedSramDmaP",
+  "board": "ti.cc23xx://LP_EM_CC2340R5",
+  "setup": "ti.cc23xx://sram-llvm",
+  "imageSizes": {
+    "text": 4640,
+    "const": 96,
+    "data": 44,
+    "bss": 1264
+  },
+  "acquisition": {
+    "mode": "-S",
+    "voltage": 3,
+    "duration": 6
+  }
+}

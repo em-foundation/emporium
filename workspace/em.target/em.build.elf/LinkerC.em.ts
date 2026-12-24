@@ -1,6 +1,8 @@
 import '@$$emscript'
 export const $U = $declare('COMPOSITE')
 
+import * as OverlayAlignment from '@em.build.elf/OverlayAlignment.em'
+
 export type MemDesc = {
     orig: u32
     len: u32
@@ -24,6 +26,10 @@ type XtraSeg = {
 }
 
 let out = $outfile('linkcmd.ld')
+
+export function em$configure() {
+    $using(OverlayAlignment)
+}
 
 function descToString(mem_desc: MemDesc): string {
     return $sprintf('ORIGIN = 0x%08x, LENGTH = 0x%08x', mem_desc.orig, mem_desc.len)
@@ -50,7 +56,7 @@ function genOverlays(names: readonly string[]) {
         |->     OVERLAY __overlay_run : AT(__overlay_flash) {
     `)
     for (const name of names) {
-        out.addText(`        .${name} { *(.overlay.${name}.text .overlay.${name}.rodata) }\n`)
+        out.addText(`        .${name} { *(.overlay.${name}.text .overlay.${name}.rodata) *(.overlay.${name}.text_end) }\n`)
     }
     out.addText('    } > IMEM\n')
 }
@@ -61,12 +67,12 @@ function genOverlayImages(names: readonly string[]) {
         out.addText(`        __overlay_image_${name} = .;\n`)
         out.addText(`        LONG(LOADADDR(.${name}));\n`)
         out.addText(`        LONG(ADDR(.${name}));\n`)
-        out.addText(`        LONG(SIZEOF(.${name}));\n`)
+        out.addText(`        LONG(SIZEOF(.${name}) / 4);\n`)
         out.addText(`        LONG(LOADADDR(.${name}_data));\n`)
         out.addText(`        LONG(ADDR(.${name}_data));\n`)
-        out.addText(`        LONG(SIZEOF(.${name}_data));\n`)
+        out.addText(`        LONG(SIZEOF(.${name}_data) / 4);\n`)
         out.addText(`        LONG(ADDR(.${name}_bss));\n`)
-        out.addText(`        LONG(SIZEOF(.${name}_bss));\n`)
+        out.addText(`        LONG(SIZEOF(.${name}_bss) / 4);\n`)
     }
 }
 
@@ -75,7 +81,7 @@ function genWritableOverlays(names: readonly string[], kind: 'data' | 'bss', loa
     out.addText(`    ${runAddr} = ALIGN(ADDR(.${kind}) + SIZEOF(.${kind}), 8);\n`)
     out.addText(`    OVERLAY ${runAddr} : AT(${loadAddr}) {\n`)
     for (const name of names) {
-        out.addText(`        .${name}_${kind} { *(.overlay.${name}.${kind}) }\n`)
+        out.addText(`        .${name}_${kind} { *(.overlay.${name}.${kind}) *(.overlay.${name}.${kind}_end) }\n`)
     }
     out.addText('    } > DMEM\n')
     out.addText(`    __overlay_${kind}_end = ALIGN(., 8);\n`)
@@ -216,6 +222,7 @@ export function genScript(mem_segs: MemSegs, xtra_segs: XtraSeg[] = [], options:
             |-> 
         `)
         if (overlayNames.length > 0) {
+            OverlayAlignment.em$meta.generate(overlayNames)
             genOverlays(overlayNames)
             const lastCodeSection = `.${overlayNames[overlayNames.length - 1]}`
             out.addText(`    __overlay_data_flash = ALIGN(LOADADDR(${lastCodeSection}) + SIZEOF(${lastCodeSection}), 8);\n`)
