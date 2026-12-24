@@ -60,19 +60,31 @@ test('qualified Linux ARM64 flash board selects the same OpenOCD helper for LLVM
     assert.doesNotMatch(script, /--serial/) // helper selects unique probe or environment serial
 })
 
-test('unqualified hosts, boards and SRAM setup retain the exact legacy loader', () => {
+test('qualified Linux ARM64 SRAM LLVM setup selects the same guarded OpenOCD helper', () => {
+    assert.equal(generate('linux', 'arm64', {
+        'em.build.Compiler': 'llvm', 'em.build.BootFlash': true,
+    }), generate('linux', 'arm64'))
+})
+
+test('unqualified hosts, boards and SRAM compilers retain the exact legacy loader', () => {
     for (const compiler of ['llvm', 'gcc']) {
-        const compilerProp = { 'em.build.Compiler': compiler }
-        for (const [platform, arch] of [['linux', 'x64'], ['linux', 'arm'], ['win32', 'x64'],
-            ['win32', 'arm64'], ['darwin', 'arm64'], ['darwin', 'x64']]) {
-            assert.equal(generate(platform, arch, compilerProp), legacy(platform))
+        for (const bootFlash of [false, true]) {
+            const setup = { 'em.build.Compiler': compiler, 'em.build.BootFlash': bootFlash }
+            for (const [platform, arch] of [['linux', 'x64'], ['linux', 'arm'], ['win32', 'x64'],
+                ['win32', 'arm64'], ['darwin', 'arm64'], ['darwin', 'x64']]) {
+                assert.equal(generate(platform, arch, setup), legacy(platform))
+            }
+            for (const props of [
+                { 'em.lang.BoardKind': 'LP_EM_CC2340R5' },
+                { 'em.lang.BoardKind': 'ti.cc23xx://other-board' },
+                { 'em.lang.BoardKind': '' },
+            ]) assert.equal(generate('linux', 'arm64', { ...setup, ...props }), legacy('linux'))
         }
-        for (const props of [
-            { 'em.lang.BoardKind': 'LP_EM_CC2340R5' },
-            { 'em.lang.BoardKind': 'ti.cc23xx://other-board' },
-            { 'em.lang.BoardKind': '' },
-            { 'em.build.BootFlash': true },
-        ]) assert.equal(generate('linux', 'arm64', { ...compilerProp, ...props }), legacy('linux'))
+    }
+    for (const compiler of ['gcc', '']) {
+        assert.equal(generate('linux', 'arm64', {
+            'em.build.Compiler': compiler, 'em.build.BootFlash': true,
+        }), legacy('linux'))
     }
 })
 

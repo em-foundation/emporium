@@ -10,18 +10,19 @@ Automatic OpenOCD selection in the CC23xx distro requires all of:
 - Linux ARM64 (aarch64) host.
 - Fully qualified board `ti.cc23xx://LP_EM_CC2340R5`.
 - Flash-resident LLVM or GCC build (`ti.cc23xx://flash-llvm`,
-  `ti.cc23xx://flash-gcc`, or a setup resolving to these properties).
+  `ti.cc23xx://flash-gcc`), or a flash-booted SRAM LLVM build
+  (`ti.cc23xx://sram-llvm`), including setups resolving to these properties.
 - Qualified XDS110 CMSIS-DAPv2 USB device (0451:bef3), with a unique
   eight-alphanumeric-character serial, and qualified CC2340R5 silicon
   (DEVICEID 0x1bb8402f, PARTID 0x803b2dda, 512 KiB main flash).
 - A previously provisioned target whose CCFG is compatible with the image.
   Any required reserved radio firmware must already match the image.
 
-Linux x64, Windows, macOS, other boards and SRAM configurations retain
-their existing loader commands. This does not imply that these other
+Linux x64, Windows, macOS, other boards and unqualified SRAM compilers
+retain their existing loader commands. This does not imply that these other
 combinations work on Linux ARM64. Initial device/CCFG provisioning,
-locked devices, other silicon/probes and automated physical qualification
-(`npm run qualify-hardware`) are outside this pilot.
+locked devices and other silicon/probes are outside this pilot. Automated
+hardware qualification covers flash setups; SRAM qualification is manual.
 
 ## Install
 
@@ -69,6 +70,9 @@ cat .emscript/load.sh
 The generated script should invoke `openocd-program.cjs` on the qualified
 host, and `dslite-Cortex_M0P.sh` on Linux x64. The combined `build -l`
 command also works. To build with GCC, use `-S ti.cc23xx://flash-gcc`.
+For the SRAM LLVM setup, use `-S ti.cc23xx://sram-llvm`. This still
+programs main flash at physical load addresses; startup relocates code and
+initialized data into SRAM after reset. It is not a RAM-only download.
 Use the fully qualified board ID; an unqualified ID
 can resolve incorrect board pin defaults.
 
@@ -128,10 +132,28 @@ the temporary files. Keep any manually collected device backups private.
   flash/CCFG preservation checks. After compiler-independent routing was
   enabled, standard Emporium flash-GCC build/load, OpenOCD loader selection
   and all three runtime behavior checks also passed (exit 0).
+- Raspberry Pi Debian 13 ARM64: Ex03 SRAM-LLVM (5,052 application bytes)
+  passed ELF validation, standalone guarded programming, all five independent
+  flash/CCFG preservation checks and LED/console/button behavior. A temporary
+  software breakpoint at SRAM address 0x20000be8 in `tickCbPrint()` confirmed
+  execution in SRAM; the breakpoint was removed and execution resumed.
+  With automatic SRAM routing enabled, the standard Emporium build/load
+  (same ELF SHA-256) and all three runtime checks passed (exit 0).
+  The first independent readback found one anomalous, aligned four-byte
+  difference outside the planned sectors at 0x00072314–0x00072317.
+  The two halted post-load reads and both earlier standalone SRAM backups
+  agreed with the original post-load read outside the erase range. Only
+  the new pre-load snapshot differed. This is consistent with a transient
+  readback anomaly, not proof of its cause. A controlled retest took two
+  identical full main-flash snapshots with halt/wait before and after
+  reloading the same image through Emporium. All 512 KiB of main flash and
+  2 KiB of CCFG matched byte-for-byte before/after; exit 0. Prefer repeated,
+  consistent snapshots when investigating unexpected differences.
 - Ubuntu 24.04 x64: Ex03 build, unchanged UniFlash selection, normal load
   and LED/console/button regression passed.
 - Offline tests (from the repository root):
-  `node --test test/qualification/test-openocd-*.cjs`.
+  `node --test test/qualification/test-openocd-*.cjs` (26/26 passed on
+  the Pi, including the Tcl failure-sequence simulation with `tclsh`).
   Covers provisioning, ELF parsing, boundary/compatibility rejection,
   probe ambiguity, programming failure sequencing and legacy routing.
   Simulated Tcl failure cases do not constitute interrupted-programming
