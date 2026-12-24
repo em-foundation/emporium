@@ -27,6 +27,7 @@ const VERBOSE = process.argv.includes('--verbose')
 const REFRESH = process.argv.includes('--refresh')
 const RESET = process.argv.includes('--reset')
 const EMBUILDER = process.argv.includes('--embuilder')
+const HEADLESS = process.argv.includes('--headless')
 
 function run(cli, quiet = false) {
     if (VERBOSE) console.log(`> ${cli.join(' ')}`)
@@ -141,6 +142,11 @@ get(url)
     Fs.rmSync(vsix, { force: true })
 }
 
+if (HEADLESS && (REFRESH || EMBUILDER)) {
+    console.error('EM•porium: --headless cannot be combined with --refresh or --embuilder')
+    process.exit(1)
+}
+
 if (RESET) {
     console.log('EM•porium: removing old environment…')
 
@@ -153,8 +159,10 @@ if (RESET) {
     Fs.rmSync(Path.join(ROOT, 'tsconfig.json'), { force: true })
 }
 
-Fs.mkdirSync(DATA, { recursive: true })
-Fs.mkdirSync(EXTS, { recursive: true })
+if (!HEADLESS) {
+    Fs.mkdirSync(DATA, { recursive: true })
+    Fs.mkdirSync(EXTS, { recursive: true })
+}
 
 if (EMBUILDER) {
     const installed = installedExtensions()
@@ -180,6 +188,11 @@ if (EMBUILDER) {
 
 console.log('EM•porium: updating npm dependencies (this may take a while)…')
 run(['npm', 'install', '--foreground-scripts', ...(VERBOSE ? ['--loglevel=error'] : ['--silent'])])
+
+if (HEADLESS) {
+    console.log('EM•porium: headless provisioning complete (VS Code skipped)')
+    process.exit(0)
+}
 
 const installed = (REFRESH || RESET) ? new Set() : installedExtensions()
 

@@ -42,26 +42,43 @@ On a headless Ubuntu or Raspberry Pi OS Lite station, install Node.js, Git
 and the Linux utilities listed above, then clone EM•porium and check out the
 revision to be qualified.
 
-From the repository root, provision the dependencies and tools using the
-committed lockfile:
+From the repository root, provision the dependencies and tools without
+installing VS Code extensions or launching VS Code:
+
+```sh
+npm start -- --headless
+```
+
+For a clean installation, use the existing launcher reset option together
+with headless mode:
+
+```sh
+npm start -- --headless --reset
+```
+
+The reset removes `.data/`, `.extensions/`, `node_modules/`, `tools/`,
+`workspace/.emscript/`, `workspace/emscript.ini` and `tsconfig.json`
+before provisioning again. Stop any running qualification or build first.
+Back up manually installed tools and local configuration if needed.
+The default hardware registry, qualification results and baselines are
+not removed.
+
+Headless mode uses the launcher's normal `npm install --foreground-scripts`
+provisioning and supports `--verbose`. The VS Code-specific `--refresh`
+and `--embuilder` options cannot be combined with `--headless`. Without
+`--headless`, the launcher retains its normal desktop behavior.
+
+For a reproducible lockfile-based installation (for example, in CI), an
+alternative is:
 
 ```sh
 npm ci --foreground-scripts
 ```
 
-This is the recommended reproducible installation for a qualification
-station. It replaces the existing `node_modules` directory. Alternatively,
-use the same installation command as the EM•porium desktop launcher:
-
-```sh
-npm install --foreground-scripts
-```
-
-The latter can update `package-lock.json`; check for unintended changes
-before qualifying a release. Both commands run the normal npm installation
-and provisioning scripts without installing VS Code extensions or
-launching VS Code. Do not use `--ignore-scripts`, and do not run
-`npm start` on a headless station.
+This replaces `node_modules` but does not reset the separate `tools/`
+directory. The launcher's npm install can update `package-lock.json`;
+check for unintended changes before qualifying a release. Do not use
+`--ignore-scripts`, since npm lifecycle scripts provision the tools.
 
 Check that EmScript is available:
 
