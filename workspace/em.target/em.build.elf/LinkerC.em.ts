@@ -161,9 +161,11 @@ export function genScript(mem_segs: MemSegs, xtra_segs: XtraSeg[] = [], options:
             |->     __code_load__ = ~0;
             |->     __code_size__ = ~0;
             |->     __heap_addr__ = ADDR(.bss) + SIZEOF(.bss);
+            |->     __stack_top__ = ${stack_top};
+            |->     __heap_top__ = (__heap_addr__ + (__stack_top__ - __heap_addr__) / 2) & ~3;
+            |->     __stack_bottom__ = __heap_top__;            
             |->     __global_pointer__ = __data_addr__ + ((__bss_size__ + __data_size__)) / 2;
             |->     __global_pointer$ = __global_pointer__;
-            |->     __stack_top__ = ${stack_top};
             |-> }
         `)
         if (options.minFlashStack) {
