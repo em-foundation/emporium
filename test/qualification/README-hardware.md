@@ -35,6 +35,66 @@ The RP2040 remains a separate Wokwi suite.
 - Flashing replaces firmware on the selected target. The last program may
   continue running afterward. `--confirm-flash` is required.
 
+## Provision a headless qualification station
+
+A graphical desktop and VS Code are not required for hardware qualification.
+On a headless Ubuntu or Raspberry Pi OS Lite station, install Node.js, Git
+and the Linux utilities listed above, then clone EM•porium and check out the
+revision to be qualified.
+
+From the repository root, provision the dependencies and tools using the
+committed lockfile:
+
+```sh
+npm ci --foreground-scripts
+```
+
+This is the recommended reproducible installation for a qualification
+station. It replaces the existing `node_modules` directory. Alternatively,
+use the same installation command as the EM•porium desktop launcher:
+
+```sh
+npm install --foreground-scripts
+```
+
+The latter can update `package-lock.json`; check for unintended changes
+before qualifying a release. Both commands run the normal npm installation
+and provisioning scripts without installing VS Code extensions or
+launching VS Code. Do not use `--ignore-scripts`, and do not run
+`npm start` on a headless station.
+
+Check that EmScript is available:
+
+```sh
+./node_modules/.bin/emscript --version
+```
+
+Connect the equipment, ensure the station's normal user has access to the
+USB probes and serial ports, and discover and register the boards as
+described below. Complete the XDS110 commissioning procedure before using
+TI probes.
+
+```sh
+npm run discover-hardware
+npm run register-hardware
+```
+
+Run a small smoke test before attempting the full qualification suite.
+Both commands below program the connected, selected targets:
+
+```sh
+npm run qualify-hardware -- --case HelloP --confirm-flash
+npm run qualify-hardware -- --confirm-flash
+```
+
+**Raspberry Pi / Linux ARM64:** Native ARM64 compiler tools and Nordic
+J-Link operation have been exercised on Raspberry Pi. Provisioning does
+not guarantee that every programmer supports the host architecture.
+The current TI hardware qualification loader requires UniFlash/DSLite;
+native Linux ARM64 UniFlash support remains a limitation. Do not assume
+that installing OpenOCD alone enables TI hardware qualification on an
+ARM64 host.
+
 ## Register physical equipment
 
 The local registration is outside Git, at
