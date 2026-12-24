@@ -4,9 +4,15 @@ export const $U = $declare('MODULE', ImageLoaderI)
 import * as $R from '@ti.distro.cc23xx/REGS.em'
 import * as Heap from '@em.utils/Heap.em'
 import * as ImageLoaderI from '@em.overlay/ImageLoaderI.em'
+import * as IntrVec from '@em.arch.arm/IntrVec.em'
 import * as T from '@em.overlay/ImageLoaderTypes.em'
 
-export namespace em$meta { }
+export namespace em$meta {
+    export function em$construct() {
+        IntrVec.em$meta.useIntr('DMA_DONE_COMB')
+        IntrVec.em$meta.useIntr('CPUIRQ4')
+    }
+}
 
 //>> ---- em$targ ---- <<//
 
@@ -17,7 +23,9 @@ const CHANNEL_MASK = 1 << CHANNEL
 const DESC_WORDS = 4
 const DESC_BYTES = DESC_WORDS * 4
 const DESC = CHANNEL * DESC_WORDS
+const DONE_IRQ = e$`DMA_DONE_COMB_IRQn`
 const DST_INC_32 = 0x80000000
+const ERROR_IRQ = e$`CPUIRQ4_IRQn`
 const MODE_ALT_SELECT = 0x00000001
 const MODE_AUTO = 0x00000002
 const MODE_MASK = 0x00000007
@@ -48,9 +56,29 @@ export function em$startup(): void {
     $R.DMA.CFG.$$ |= $R.DMA_CFG_MASTERENABLE
 }
 
+export function CPUIRQ4_isr$$() {
+    IntrVec.NVIC_disable(ERROR_IRQ)
+}
+
+export function DMA_DONE_COMB_isr$$() {
+    $R.DMA.REQDONE.$$ = CHANNEL_MASK
+}
+
 export function load(handle: opaq_t): void {
     const plan = $cast2<ptr_t<u32>>($cast2<u32>(handle))
     if (plan[2] == 0) return
+    const idle = IntrVec.PRIMASK_get() == 0
+    const idle_cfg = $R.CLKCTL.IDLECFG.$$
+    const error_route = $R.EVTSVT.CPUIRQ4SEL.$$
+    if (idle) {
+        $R.CLKCTL.IDLECFG.$$ = idle_cfg & ~$R.CLKCTL_IDLECFG_MODE
+        $R.EVTSVT.CPUIRQ4SEL.$$ = $R.EVTSVT_CPUIRQ4SEL_PUBID_DMA_ERR
+        IntrVec.NVIC_clear(DONE_IRQ)
+        IntrVec.NVIC_clear(ERROR_IRQ)
+        IntrVec.NVIC_enable(DONE_IRQ)
+        IntrVec.NVIC_enable(ERROR_IRQ)
+        $R.DMA.DONEMASK.$$ |= CHANNEL_MASK
+    }
     $R.DMA.CLEARCHANNELEN.$$ = CHANNEL_MASK
     $R.DMA.CLEARCHNLPRIALT.$$ = CHANNEL_MASK
     $R.DMA.REQDONE.$$ = CHANNEL_MASK
@@ -60,7 +88,18 @@ export function load(handle: opaq_t): void {
     e$`__DMB()`
     $R.DMA.SETCHANNELEN.$$ = CHANNEL_MASK
     $R.DMA.SOFTREQ.$$ = CHANNEL_MASK
-    while (($R.DMA.SETCHANNELEN.$$ & CHANNEL_MASK) && !($R.DMA.ERROR.$$ & $R.DMA_ERROR_STATUS)) { }
+    if (idle) {
+        waitIdle()
+        $R.DMA.DONEMASK.$$ &= ~CHANNEL_MASK
+        IntrVec.NVIC_disable(DONE_IRQ)
+        IntrVec.NVIC_disable(ERROR_IRQ)
+        IntrVec.NVIC_clear(DONE_IRQ)
+        IntrVec.NVIC_clear(ERROR_IRQ)
+        $R.EVTSVT.CPUIRQ4SEL.$$ = error_route
+        $R.CLKCTL.IDLECFG.$$ = idle_cfg
+    } else {
+        while (($R.DMA.SETCHANNELEN.$$ & CHANNEL_MASK) && !($R.DMA.ERROR.$$ & $R.DMA_ERROR_STATUS)) { }
+    }
     if ($R.DMA.ERROR.$$ & $R.DMA_ERROR_STATUS) fail()
     e$`__DMB()`
     $R.DMA.REQDONE.$$ = CHANNEL_MASK
@@ -125,4 +164,15 @@ function prepareSection(plan: ptr_t<u32>, next: u32, section: $$<T.SectionDesc>,
 
 function taskCount(size: u32): u32 {
     return ((size >> 2) + XFER_SIZE_MAX - 1) / XFER_SIZE_MAX
+}
+
+function waitIdle(): void {
+    IntrVec.PRIMASK_set(1)
+    while (($R.DMA.SETCHANNELEN.$$ & CHANNEL_MASK) && !($R.DMA.ERROR.$$ & $R.DMA_ERROR_STATUS)) {
+        e$`__DSB()`
+        e$`__WFI()`
+        IntrVec.PRIMASK_set(0)
+        IntrVec.PRIMASK_set(1)
+    }
+    IntrVec.PRIMASK_set(0)
 }
