@@ -51,26 +51,29 @@ function legacy(platform) {
         ' -c ../ti.cc23xx/ti.distro.cc23xx/CC2340R5.ccxml .out/main.out\n'
 }
 
-test('qualified Linux ARM64 flash-LLVM board selects only the OpenOCD helper', () => {
+test('qualified Linux ARM64 flash board selects the same OpenOCD helper for LLVM and GCC', () => {
     const script = generate('linux', 'arm64')
+    assert.equal(generate('linux', 'arm64', { 'em.build.Compiler': 'gcc' }), script)
     assert.match(script, /^#!\/bin\/sh\nset -e\n/)
     assert.match(script, /exec node \.\.\/ti\.cc23xx\/ti\.distro\.cc23xx\/openocd-program\.cjs \.out\/main\.out --tools-home '\/opt\/emporium\/tools'/)
     assert.doesNotMatch(script, /dslite|ti-uniflash/)
     assert.doesNotMatch(script, /--serial/) // helper selects unique probe or environment serial
 })
 
-test('unqualified hosts, boards, compilers and SRAM setup retain the exact legacy loader', () => {
-    for (const [platform, arch] of [['linux', 'x64'], ['linux', 'arm'], ['win32', 'x64'],
-        ['win32', 'arm64'], ['darwin', 'arm64'], ['darwin', 'x64']]) {
-        assert.equal(generate(platform, arch), legacy(platform))
+test('unqualified hosts, boards and SRAM setup retain the exact legacy loader', () => {
+    for (const compiler of ['llvm', 'gcc']) {
+        const compilerProp = { 'em.build.Compiler': compiler }
+        for (const [platform, arch] of [['linux', 'x64'], ['linux', 'arm'], ['win32', 'x64'],
+            ['win32', 'arm64'], ['darwin', 'arm64'], ['darwin', 'x64']]) {
+            assert.equal(generate(platform, arch, compilerProp), legacy(platform))
+        }
+        for (const props of [
+            { 'em.lang.BoardKind': 'LP_EM_CC2340R5' },
+            { 'em.lang.BoardKind': 'ti.cc23xx://other-board' },
+            { 'em.lang.BoardKind': '' },
+            { 'em.build.BootFlash': true },
+        ]) assert.equal(generate('linux', 'arm64', { ...compilerProp, ...props }), legacy('linux'))
     }
-    for (const props of [
-        { 'em.lang.BoardKind': 'LP_EM_CC2340R5' },
-        { 'em.lang.BoardKind': 'ti.cc23xx://other-board' },
-        { 'em.lang.BoardKind': '' },
-        { 'em.build.Compiler': 'gcc' },
-        { 'em.build.BootFlash': true },
-    ]) assert.equal(generate('linux', 'arm64', props), legacy('linux'))
 })
 
 const sh = spawnSync('sh', ['-c', ':'])

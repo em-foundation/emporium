@@ -51,10 +51,9 @@ function genLoadScript() {
     const tools = $property('em.build.ToolsHome', '')
     const out = $outfile('load.sh', 0o755)
     // Initial qualified path: XDS110 on LP-EM-CC2340R5, Linux ARM64,
-    // flash-resident LLVM applications only. Keep all existing routes intact.
+    // flash-resident LLVM or GCC applications. Keep all other routes intact.
     if (process.platform === 'linux' && process.arch === 'arm64' &&
         $property('em.lang.BoardKind', '') === 'ti.cc23xx://LP_EM_CC2340R5' &&
-        $property('em.build.Compiler', 'llvm') === 'llvm' &&
         !$property('em.build.BootFlash', false)) {
         const quotedTools = "'" + tools.replaceAll("'", "'\\''") + "'"
         out.addText(`#!/bin/sh

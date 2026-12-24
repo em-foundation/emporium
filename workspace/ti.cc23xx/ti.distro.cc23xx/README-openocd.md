@@ -9,15 +9,15 @@ Automatic OpenOCD selection in the CC23xx distro requires all of:
 
 - Linux ARM64 (aarch64) host.
 - Fully qualified board `ti.cc23xx://LP_EM_CC2340R5`.
-- Flash-resident LLVM build (e.g. `ti.cc23xx://flash-llvm` or a setup
-  resolving to these properties).
+- Flash-resident LLVM or GCC build (`ti.cc23xx://flash-llvm`,
+  `ti.cc23xx://flash-gcc`, or a setup resolving to these properties).
 - Qualified XDS110 CMSIS-DAPv2 USB device (0451:bef3), with a unique
   eight-alphanumeric-character serial, and qualified CC2340R5 silicon
   (DEVICEID 0x1bb8402f, PARTID 0x803b2dda, 512 KiB main flash).
 - A previously provisioned target whose CCFG is compatible with the image.
   Any required reserved radio firmware must already match the image.
 
-Linux x64, Windows, macOS, other boards, GCC and SRAM configurations retain
+Linux x64, Windows, macOS, other boards and SRAM configurations retain
 their existing loader commands. This does not imply that these other
 combinations work on Linux ARM64. Initial device/CCFG provisioning,
 locked devices, other silicon/probes and automated physical qualification
@@ -68,7 +68,8 @@ cat .emscript/load.sh
 
 The generated script should invoke `openocd-program.cjs` on the qualified
 host, and `dslite-Cortex_M0P.sh` on Linux x64. The combined `build -l`
-command also works. Use the fully qualified board ID; an unqualified ID
+command also works. To build with GCC, use `-S ti.cc23xx://flash-gcc`.
+Use the fully qualified board ID; an unqualified ID
 can resolve incorrect board pin defaults.
 
 With exactly one qualified XDS110 attached, selection is automatic. If
@@ -122,6 +123,9 @@ the temporary files. Keep any manually collected device backups private.
   programmer readback preserved the entire CCFG, radio region and all
   flash outside the intended application erase sectors. Ex01 HelloP
   combined build-and-load with automatic unique probe selection passed.
+  Ex03 flash-GCC (5,924 application bytes) passed ELF validation, standalone
+  programming, LED/console/button checks and all five independent full
+  flash/CCFG preservation checks.
 - Ubuntu 24.04 x64: Ex03 build, unchanged UniFlash selection, normal load
   and LED/console/button regression passed.
 - Offline tests (from the repository root):
