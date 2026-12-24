@@ -27,6 +27,7 @@
         }
     },
     "scripts": {
+        "postinstall": "node scripts/provision-openocd.cjs --optional",
         "start": "node launch.js",
         "qualify": "node test/qualification/qualify.cjs",
         "qualify-runtime": "node test/qualification/qualify-runtime.cjs",

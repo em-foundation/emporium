@@ -47,6 +47,34 @@ export function em$configure() {
     for (const name of NVIC_INTRS) IntrVec.em$meta.addIntr(name)
 }
 
+function genLoadScript() {
+    const tools = $property('em.build.ToolsHome', '')
+    const out = $outfile('load.sh', 0o755)
+    // Initial qualified path: XDS110 on LP-EM-CC2340R5, Linux ARM64,
+    // flash-resident LLVM or GCC applications. Keep all other routes intact.
+    if (process.platform === 'linux' && process.arch === 'arm64' &&
+        $property('em.lang.BoardKind', '') === 'ti.cc23xx://LP_EM_CC2340R5' &&
+        !$property('em.build.BootFlash', false)) {
+        const quotedTools = "'" + tools.replaceAll("'", "'\\''") + "'"
+        out.addText(`#!/bin/sh
+set -e
+case "$0" in */*) cd "\${0%/*}" ;; esac
+exec node ../ti.cc23xx/ti.distro.cc23xx/openocd-program.cjs .out/main.out --tools-home ${quotedTools}
+`)
+    } else {
+        const dslite =
+            process.platform === 'win32'
+                ? 'dslite.bat'
+                : process.platform === 'linux'
+                    ? 'dslite-Cortex_M0P.sh'
+                    : 'dslite.sh'
+        out.addText(
+            `${tools}/ti-uniflash/${dslite} -c ../ti.cc23xx/ti.distro.cc23xx/CC2340R5.ccxml .out/main.out\n`
+        )
+    }
+    out.close()
+}
+
 export function em$generate() {
     const linkerOptions = CompilerC.genScript({ cpu: 'cortex-m0plus', fpu: false })
     LinkerC.genScript(
@@ -65,16 +93,5 @@ export function em$generate() {
         ],
         linkerOptions
     )
-    const tools = $property('em.build.ToolsHome', '')
-    const dslite =
-        process.platform === 'win32'
-            ? 'dslite.bat'
-            : process.platform === 'linux'
-                ? 'dslite-Cortex_M0P.sh'
-                : 'dslite.sh'
-    const out = $outfile('load.sh', 0o755)
-    out.addText(
-        `${tools}/ti-uniflash/${dslite} -c ../ti.cc23xx/ti.distro.cc23xx/CC2340R5.ccxml .out/main.out\n`
-    )
-    out.close()
+    genLoadScript()
 }
