@@ -125,7 +125,9 @@ the temporary files. Keep any manually collected device backups private.
   combined build-and-load with automatic unique probe selection passed.
   Ex03 flash-GCC (5,924 application bytes) passed ELF validation, standalone
   programming, LED/console/button checks and all five independent full
-  flash/CCFG preservation checks.
+  flash/CCFG preservation checks. After compiler-independent routing was
+  enabled, standard Emporium flash-GCC build/load, OpenOCD loader selection
+  and all three runtime behavior checks also passed (exit 0).
 - Ubuntu 24.04 x64: Ex03 build, unchanged UniFlash selection, normal load
   and LED/console/button regression passed.
 - Offline tests (from the repository root):
