@@ -47,7 +47,7 @@ Many energy-constrained embedded applications follow a wake–work–sleep execu
 
 This observation motivates a staged execution architecture in which portions of an application are dynamically loaded from flash into a shared SRAM region.
 
-Earlier investigations using EM•Scope demonstrated the energy advantages of SRAM execution on the Texas Instruments CC2340R5, making it a particularly suitable target for this investigation.
+Earlier investigations documented in [EM•Bite #4](https://openem.org/em-bites/04-emscope/) demonstrated approximately 40% energy savings through SRAM execution of a synthetic CoreMark workload on the Texas Instruments CC2340R5, making it a particularly suitable target for this investigation.
 
 Using a predictive-maintenance ML workload that exceeds available executable SRAM, this report explores how EM•Script supports staged execution and whether the resulting energy savings justify the cost of dynamically loading each stage.
 
@@ -115,6 +115,8 @@ Rather than supporting complex hierarchies of overlays, EM•Script adopts a sim
 - **Transient images:** Code, constants, and data associated with individual stages of execution.
 
 Each transient image is stored in flash and loaded into a shared SRAM region when required.
+
+Earlier investigations in [EMR 6](006-cache-statistics-and-instruction-fetch-pressure.md) examined the relationship between software footprint and instruction-cache activity. Staged execution offers a different approach to managing instruction and constant accesses.
 
 In effect, the application manages its own cache. Unlike a conventional hardware cache, which responds dynamically to memory accesses, the application knows which computational stage comes next and when the current stage can be evicted.
 
@@ -250,6 +252,6 @@ Although demonstrated within a single computational phase, the same architecture
 
 An interesting direction for further investigation is the CC2340R2, which provides just 28 KiB of SRAM. Supporting the same ML workload on this device would require further reductions in the resident footprint or finer-grained decomposition of the model. This introduces a broader challenge: partitioning ML models according to the memory constraints of their target devices.
 
-The architecture is not specific to the CC23xx family. Other MCU targets where SRAM execution offers energy advantages are natural candidates for further exploration. On devices supporting selective SRAM retention, staged execution may also offer opportunities to reduce sleep energy.
+The architecture is not specific to the CC23xx family. Other MCU targets where SRAM execution offers energy advantages are natural candidates for further exploration. On devices supporting selective SRAM retention, staged execution may also offer opportunities to reduce sleep energy. Earlier work on the Nordic nRF9151, documented in [EMR 14](014-nrf91-modem-host-zephyr-vs-emscript.md), demonstrated SRAM execution with retention of a single 32 KB memory block.
 
 By treating flash primarily as bulk storage and SRAM as an application-managed execution resource, staged execution opens new opportunities for deploying sophisticated computational workloads on energy-constrained embedded systems.
