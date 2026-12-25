@@ -2,9 +2,9 @@
 
 **Report date:** 2026-12-25  
 **Status:** Preliminary engineering results  
-**Repository snapshot:** EM•porium `dev` (snapshot pending)  
-**Targets:** TI CC2340R5  
-**Measurement setup:** Nordic Power Profiler Kit II (PPK2), EM•Scope
+**Repository snapshot:** EM•porium `dev` at [`d79be89`](https://github.com/em-foundation/emporium/tree/d79be89e04c68ed2999ad6093fea6a7fa681ddd8) (report snapshot; not the measured firmware revision)  
+**Target:** Texas Instruments CC2340R5, Arm Cortex-M0+  
+**Measurement setup:** EM•Scope, Nordic Power Profiler Kit II (PPK2), 3.0 V supply
 
 ## TLDR
 
