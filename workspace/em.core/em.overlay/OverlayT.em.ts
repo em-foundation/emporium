@@ -26,12 +26,17 @@ export namespace em$template {
     //>> ---- em$targ ---- <<//
 
     e$`extern "C" uint8_t __overlay_images__`
+
     const image = $$(e$`*(em_overlay_ImageLoaderTypes::ImageDesc*)(&__overlay_images__ + offset)`)
 
     var handle: opaq_t = <opaq_t>e$`(void*)0`
 
     export function em$startup(): void {
         handle = ImageLoader.prepare(image)
+    }
+
+    export function dump(): void {
+        printf`offset=%d handle=%08x\n`(<i32>offset, $cast2<u32>(handle))
     }
 
     export function exec(): void {
