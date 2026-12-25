@@ -1,6 +1,7 @@
 import '@$$emscript'
 export const $T = $declare('TEMPLATE')
 
+import * as ImageLoader from '@em.overlay/ImageLoader.em'
 import * as T from '@em.overlay/ImageLoaderTypes.em'
 import * as OverlayI from '@em.overlay/OverlayI.em'
 
@@ -23,6 +24,15 @@ export namespace em$template {
     }
 
     //>> ---- em$targ ---- <<//
+
+    e$`extern "C" uint8_t __overlay_images__`
+    const image = $$(e$`*(em_overlay_ImageLoaderTypes::ImageDesc*)(&__overlay_images__ + offset)`)
+
+    var handle: opaq_t = <opaq_t>e$`(void*)0`
+
+    export function em$startup(): void {
+        handle = ImageLoader.prepare(image)
+    }
 
     export function exec(): void {
     }

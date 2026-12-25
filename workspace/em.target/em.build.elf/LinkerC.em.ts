@@ -65,8 +65,6 @@ function genOverlayImages(names: readonly string[]) {
     out.addText(`        . = ALIGN(., 4);\n`)
     out.addText(`        __overlay_images__ = .;\n`)
     for (const name of names) {
-        out.addText(`        . = ALIGN(., 4);\n`)
-        out.addText(`        __overlay_image_${name} = .;\n`)
         // text (including rodata)
         out.addText(`        LONG(LOADADDR(.${name}));\n`)
         out.addText(`        LONG(ADDR(.${name}));\n`)
