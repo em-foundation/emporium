@@ -98,4 +98,99 @@ More complex models or smaller memory budgets may require finer-grained partitio
 
 The remaining challenge is to support their execution without introducing application-specific memory management or excessive runtime overhead.
 
+## 4. Defining EM•Script Overlays
 
+Overlays are a long-established software technique for executing programs that exceed available memory. Once commonplace in memory-constrained systems, overlays offer renewed relevance in energy-constrained embedded applications.
+
+Rather than supporting complex hierarchies of overlays, EM•Script adopts a simpler model:
+
+- **Resident image:** Code, constants, and data that remain accessible throughout application execution.
+- **Transient images:** Code, constants, and data associated with individual stages of execution.
+
+Each transient image is stored in flash and loaded into a shared SRAM region when required.
+
+In effect, the application manages its own cache. Unlike a conventional hardware cache, which responds dynamically to memory accesses, the application knows which computational stage comes next and when the current stage can be evicted.
+
+EM•Script defines overlays programmatically rather than through manually constructed linker scripts. Each overlay specifies an entry function and one or more EM•Script buckets. A bucket is simply a named collection of EM•Script modules.
+
+Buckets provide a convenient granularity for assigning related modules to an overlay. Modules not assigned to an overlay become part of the resident image.
+
+During program generation, the EM•Script toolchain automatically assigns code, constants, and data to their corresponding linker sections and generates the linker script. The resulting executable contains the resident image, individual overlay images, and descriptors identifying their memory locations and sizes.
+
+The application invokes each overlay through its `exec()` function, which loads the corresponding image into SRAM before invoking its entry function.
+
+For our autoencoder workload, two overlays encapsulate the encoder and decoder, while the application infrastructure and shared model state remain resident.
+
+From the application's perspective, staged execution becomes a sequence of ordinary function calls. The application determines what to execute and when; the EM•Script infrastructure manages memory placement and image loading.
+
+## 5. Optimizing Overlay Loading
+
+EM•Script separates overlay execution from image loading through a common `ImageLoaderI` interface, allowing implementations tailored to the capabilities of individual MCUs.
+
+Conceptually, loading an overlay is similar to initializing the resident image during system startup:
+
+- Copy executable code (`text`).
+- Copy read-only constants (`const`).
+- Copy initialized writable data (`data`).
+- Zero uninitialized writable data (`bss`).
+
+Although a CPU-based implementation is straightforward, our initial experiments revealed substantial loading overhead, undermining the benefits of SRAM execution.
+
+Replacing CPU-based copying with DMA transfers dramatically reduced this overhead. However, the capabilities of modern DMA controllers offer opportunities for further optimization.
+
+The CC2340R5 DMA controller supports chaining multiple transfer operations, allowing the individual copy and zeroing operations to be combined into a single DMA job.
+
+Preparing the descriptors that effectively program the DMA controller introduces additional software overhead. Much of this work, however, need not occur each time an overlay is loaded.
+
+The EM•Script implementation exploits three levels of optimization:
+
+- **Build-time preparation:** Determine the memory locations and sizes of individual image sections.
+- **Startup-time specialization:** Prepare reusable DMA transfer descriptors for each overlay.
+- **Runtime execution:** Initiate the prepared DMA job and enter CPU light idle until completion.
+
+Moving computation from runtime to startup reduces recurring execution overhead. Moving computation further upstream to build time can also eliminate code that would otherwise occupy valuable resident SRAM.
+
+The resulting image loader minimizes both loading energy and runtime software complexity, exploiting the DMA controller as an autonomous data-movement engine.
+
+These optimizations remain transparent to the application. Alternative implementations of `ImageLoaderI` can exploit the capabilities of other MCUs without changing the application or its overlay definitions.
+
+## 6. Memory Footprint
+
+Staged execution trades additional flash storage for reduced SRAM requirements. This is an attractive tradeoff on MCUs where flash capacity typically exceeds SRAM capacity by a substantial margin.
+
+The following table compares the aggregate section sizes of the monolithic and staged implementations.
+
+| Section | Monolithic (bytes) | Staged (bytes) |
+| --- | ---: | ---: |
+| Text | 5,628 | 7,004 |
+| Constants | 47,812 | 47,952 |
+| Initialized data | 44 | 0 |
+| Uninitialized data | 412 | 1,688 |
+| **Total** | **53,896** | **56,644** |
+
+The staged implementation requires additional flash storage for the overlay infrastructure. On the CC2340R5, with 512 KiB of flash and 36 KiB of SRAM, this additional storage is not a significant constraint.
+
+Of greater interest is how the executable code and constants are distributed across the resident and transient images.
+
+| Image | Text (bytes) | Constants (bytes) | Total (bytes) |
+| --- | ---: | ---: | ---: |
+| Resident | 5,484 | 172 | 5,656 |
+| Encoder | 532 | 24,252 | 24,784 |
+| Decoder | 988 | 23,528 | 24,516 |
+
+While both overlay images occupy separate regions in flash, they share the same physical region in SRAM. Only the larger of the two overlays determines the size of this region.
+
+The resulting SRAM allocation is as follows:
+
+| Component | Bytes |
+| --- | ---: |
+| Resident executable image, including linker overhead | 5,672 |
+| Shared overlay region | 24,784 |
+| Resident writable data | 1,688 |
+| **Total static SRAM** | **32,144** |
+
+The staged implementation fits comfortably within the 36 KiB of available SRAM, leaving approximately 4.7 KB for heap, stack, and additional allocations.
+
+The distinction between storage capacity and execution memory is fundamental to this architecture. Flash serves as bulk storage for the complete application, while SRAM accommodates only the resident image and the current computational stage.
+
+A workload that would otherwise require more than 53 KB of executable memory can now execute entirely from SRAM on the same device.
