@@ -1,14 +1,13 @@
+
 import '@$$emscript'
 export const $U = $declare('COMPOSITE')
 
-import * as OverlayReportC from '@em.build.elf/OverlayReportC.em'
 import * as GccC from '@em.target.compiler/GccC.em'
 import * as LlvmC from '@em.target.compiler/LlvmC.em'
 
 export function em$configure() {
     $using(GccC)
     $using(LlvmC)
-    $using(OverlayReportC)
 }
 
 function shellQuote(value: string) {
@@ -41,7 +40,6 @@ export function genScript(target: Target, postBuild = '') {
             throw new Error(`Unknown em.build.Compiler "${compiler}". Use llvm or gcc.`)
     }
     const fpu = !riscv && target.fpu ? 1 : 0
-    if (overlays) OverlayReportC.generate()
     const out = $outfile('build.sh', 0o755)
     out.addText(`#!/bin/sh
 set -e
@@ -74,7 +72,7 @@ sort -k1 "$OUT/main.out.sym" > "$OUT/main.out.syma"
 sort -k5 "$OUT/main.out.sym" > "$OUT/main.out.symn"
 "$OBJDUMP" -h "$OUT/main.out" > "$OUT/main.out.sect"
 cat "$OUT/main.out.sect"
-${overlays && compiler === 'llvm' ? 'node overlay-report.cjs' : ''}
+${overlays && compiler === 'llvm' ? 'node ../em.target/em.build.elf/overlay-report.cjs' : ''}
 ${postBuild}
 `)
     out.close()
