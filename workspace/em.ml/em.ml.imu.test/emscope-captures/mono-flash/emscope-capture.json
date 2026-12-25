@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "program": "em.ml.imu.test/ImuFlashC",
+  "board": "ti.cc23xx://LP_EM_CC2340R5",
+  "setup": "ti.cc23xx://flash-llvm",
+  "imageSizes": {
+    "text": 5628,
+    "const": 47812,
+    "data": 44,
+    "bss": 412
+  },
+  "acquisition": {
+    "voltage": 3,
+    "duration": 6,
+    "mode": "-S"
+  }
+}

@@ -820,6 +820,20 @@ namespace em {
     }
 
     export const $property = new Proxy(getProperty, {
+        getOwnPropertyDescriptor(target, name) {
+            const desc = Reflect.getOwnPropertyDescriptor(target, name)
+            if (desc) return desc
+            if (!Object.hasOwn(PROPS, name)) return undefined
+            return {
+                configurable: true,
+                enumerable: true,
+                writable: true,
+                value: PROPS[name as string],
+            }
+        },
+        ownKeys(target) {
+            return [...new Set([...Reflect.ownKeys(target), ...Object.keys(PROPS)])]
+        },
         set(_getter, name, value) {
             if (typeof name !== 'string') return false
             const props = { ...PROPS, [name]: value }
@@ -1116,8 +1130,9 @@ declare global {
     const c$: typeof em.c$
     const e$: typeof em.e$
     const t$: typeof em.t$
-    const $$tdefs: Map<string, string>
-    const $$units: Map<string, any>
+    const $$tdefs: ReadonlyMap<string, string>
+    const $$units: ReadonlyMap<string, any>
+    const $$uses: ReadonlyMap<string, ReadonlySet<string>>
     const __$declare: typeof em.__$declare
 
 }

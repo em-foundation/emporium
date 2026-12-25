@@ -16,6 +16,8 @@ import * as ExtFlashDisabler from '@ti.mcu.cc23xx/ExtFlashDisabler.em'
 import * as GlobalInterrupts from '@em.arch.arm/GlobalInterrupts.em'
 import * as GpioT from '@ti.mcu.cc23xx/GpioT.em'
 import * as Idle from '@ti.mcu.cc23xx/Idle.em'
+import * as ImageLoader from '@em.overlay/ImageLoader.em'
+import * as ImageLoaderDma from '@ti.mcu.cc23xx/ImageLoaderDma.em'
 import * as LedT from '@em.utils/LedT.em'
 import * as Mcu from '@ti.mcu.cc23xx/Mcu.em'
 import * as OneShot from '@ti.mcu.cc23xx/OneShotGpt3.em'
@@ -103,6 +105,7 @@ export function em$configure(): void {
     FlashCS.pin_num.$$val = brd.pins.extFlashCS
     FlashPICO.pin_num.$$val = brd.pins.extFlashPICO
     FlashPOCI.pin_num.$$val = brd.pins.extFlashPOCI
+    ImageLoader.Impl.$$dlg = ImageLoaderDma
     Poller.OneShot.$$dlg = OneShotN // FIX: busy-wait polling supports LED wink from ISR context, as on Nordic
     SysLed.Pin.$$dlg = SysLedPin
     SysLedPin.pin_num.$$val = brd.pins.sysLed

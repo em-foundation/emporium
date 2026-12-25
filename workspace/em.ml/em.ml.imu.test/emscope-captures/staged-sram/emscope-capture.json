@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "program": "em.ml.imu.test/ImuStageSramC",
+  "board": "ti.cc23xx://LP_EM_CC2340R5",
+  "setup": "ti.cc23xx://sram-llvm",
+  "imageSizes": {
+    "text": 5216,
+    "const": 128,
+    "data": 44,
+    "bss": 1656
+  },
+  "acquisition": {
+    "voltage": 3,
+    "duration": 6,
+    "mode": "-S"
+  }
+}
