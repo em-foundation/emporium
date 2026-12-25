@@ -43,27 +43,6 @@ a$`aligned(1024)`
 var control: ControlTable
 var zero: u32 = 0
 
-export function em$startup(): void {
-    $R.CLKCTL.CLKENSET0.$$ = $R.CLKCTL_CLKENSET0_DMA
-    $R.DMA.CLEARCHANNELEN.$$ = CHANNEL_MASK
-    $R.DMA.CLEARCHNLPRIALT.$$ = CHANNEL_MASK
-    $R.DMA.CLEARBURST.$$ = CHANNEL_MASK
-    $R.DMA.SETREQMASK.$$ = CHANNEL_MASK
-    $R.DMA.DONEMASK.$$ &= ~CHANNEL_MASK
-    $R.DMA.REQDONE.$$ = CHANNEL_MASK
-    $R.DMA.ERROR.$$ = $R.DMA_ERROR_STATUS
-    $R.DMA.CTRL.$$ = <u32>e$`&control[0]`
-    $R.DMA.CFG.$$ |= $R.DMA_CFG_MASTERENABLE
-}
-
-export function CPUIRQ4_isr$$() {
-    IntrVec.NVIC_disable(ERROR_IRQ)
-}
-
-export function DMA_DONE_COMB_isr$$() {
-    $R.DMA.REQDONE.$$ = CHANNEL_MASK
-}
-
 export function load(handle: opaq_t): void {
     const plan = $cast2<ptr_t<u32>>($cast2<u32>(handle))
     if (plan[2] == 0) return
@@ -139,6 +118,27 @@ export function prepare(image: $$<T.ImageDesc>): opaq_t {
         plan[3] = 0
     }
     return handle
+}
+
+export function startup(): void {
+    $R.CLKCTL.CLKENSET0.$$ = $R.CLKCTL_CLKENSET0_DMA
+    $R.DMA.CLEARCHANNELEN.$$ = CHANNEL_MASK
+    $R.DMA.CLEARCHNLPRIALT.$$ = CHANNEL_MASK
+    $R.DMA.CLEARBURST.$$ = CHANNEL_MASK
+    $R.DMA.SETREQMASK.$$ = CHANNEL_MASK
+    $R.DMA.DONEMASK.$$ &= ~CHANNEL_MASK
+    $R.DMA.REQDONE.$$ = CHANNEL_MASK
+    $R.DMA.ERROR.$$ = $R.DMA_ERROR_STATUS
+    $R.DMA.CTRL.$$ = <u32>e$`&control[0]`
+    $R.DMA.CFG.$$ |= $R.DMA_CFG_MASTERENABLE
+}
+
+export function CPUIRQ4_isr$$() {
+    IntrVec.NVIC_disable(ERROR_IRQ)
+}
+
+export function DMA_DONE_COMB_isr$$() {
+    $R.DMA.REQDONE.$$ = CHANNEL_MASK
 }
 
 // Private helpers.
