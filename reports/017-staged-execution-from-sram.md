@@ -8,22 +8,25 @@
 
 ## TLDR
 
-- Energy advantages of SRAM execution on the TI CC2340R5.
-- Predictive-maintenance ML workload requiring 53.4 KB.
-- Only 32 KiB of executable SRAM available.
+- Energy advantages of SRAM execution.
+- Predictive-maintenance ML workload.
+- Quantized autoencoder with 45,000 parameters.
+- Monolithic code and constants: 53.4 KB.
+- TI CC2340R5: 48 MHz Cortex-M0+, 36 KiB SRAM.
 - Model partitioned into encoder and decoder stages.
 - Programmatically defined EM•Script overlays.
-- Automatic placement of code, constants, and data.
 - Two overlay images: 24.5 KB and 24.8 KB.
-- Both overlays sharing the same physical SRAM.
-- Intermediate state maintained in resident memory.
-- Total executable SRAM footprint: 30.5 KB.
+- Application-managed working set in SRAM.
+- Total static SRAM footprint: 32.1 KB.
 - DMA-assisted overlay loading from flash.
 - DMA transfer descriptors prepared at startup.
 - CPU in light idle during overlay transfers.
-- Monolithic flash execution: **154.8 µJ**.
-- Staged SRAM execution: **101.6 µJ**, including loading.
-- Approximately **35% energy savings** on identical hardware.
+- Execution time reduced by 13.7%.
+- Average active power reduced by 24.0%.
+- Monolithic flash execution: **154.7 µJ**.
+- Staged SRAM execution: **101.5 µJ**, including loading.
+- Approximately **35% energy savings**.
+- Sleep current of approximately 0.6 µA.
 - Applicable to other MCUs favoring SRAM execution.
 
 [← EM•Reports index](README.md)
