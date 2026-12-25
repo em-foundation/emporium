@@ -1,6 +1,8 @@
 import '@$$emscript'
 export const $U = $declare('MODULE')
 
+import * as DecodeEntry from '@em.ml.imu.decode/Entry.em'
+import * as EncodeEntry from '@em.ml.imu.encode/Entry.em'
 import * as OverlayT from '@em.overlay/OverlayT.em'
 
 export const Decode = $clone(OverlayT)
@@ -16,6 +18,6 @@ export namespace em$meta {
 //>> ---- em$targ ---- <<//
 
 export function em$run(): void {
-    Encode.exec()
-    Decode.exec()
+    EncodeEntry.run()
+    DecodeEntry.run()
 }

@@ -52,7 +52,7 @@ function genOverlays(names: readonly string[]) {
     if (names.length === 0) return
     out.addFrag(`
         |->     __overlay_run = ALIGN(ADDR(.const) + SIZEOF(.const), 4);
-        |->     __overlay_flash = ALIGN(LOADADDR(.data) + SIZEOF(.data), 4);
+        |->     __overlay_flash = ALIGN(__data_load_start__ + SIZEOF(.data), 4);        
         |->     OVERLAY __overlay_run : AT(__overlay_flash) {
     `)
     for (const name of names) {
@@ -267,7 +267,7 @@ export function genScript(mem_segs: MemSegs, xtra_segs: XtraSeg[] = [], options:
             |->     __data_load__ = LOADADDR(.data);
             |->     __data_size__ = SIZEOF(.data) / 4;
             |->     __code_load__ = LOADADDR(.text);
-            |->     __code_size__ = ((__data_load__ - __code_load__) / 4);
+            |->     __code_size__ = ((__data_load_start__ - __code_load__) / 4);
             |->     __heap_addr__ = ${heapAddr};
             |->     __stack_top__ = ${stack_top};
             |->     __heap_top__ = (__heap_addr__ + (__stack_top__ - __heap_addr__) / 2) & ~3;
