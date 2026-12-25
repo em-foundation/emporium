@@ -18,6 +18,6 @@ export namespace em$meta {
 //>> ---- em$targ ---- <<//
 
 export function em$run(): void {
-    EncodeEntry.run()
-    DecodeEntry.run()
+    Decode.dump()
+    Encode.dump()
 }
