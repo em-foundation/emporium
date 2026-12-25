@@ -1,12 +1,14 @@
 import '@$$emscript'
 export const $U = $declare('COMPOSITE')
 
+import * as OverlayReportC from '@em.build.elf/OverlayReportC.em'
 import * as GccC from '@em.target.compiler/GccC.em'
 import * as LlvmC from '@em.target.compiler/LlvmC.em'
 
 export function em$configure() {
     $using(GccC)
     $using(LlvmC)
+    $using(OverlayReportC)
 }
 
 function shellQuote(value: string) {
@@ -26,6 +28,7 @@ export function genScript(target: Target, postBuild = '') {
     const includeFlags = target.includeDirs?.map(dir => `-I ${shellQuote(dir)}`).join(' ') ?? ''
     const arch = target.arch ?? 'arm'
     const riscv = target.arch === 'riscv'
+    const overlays = bootFlash && Object.keys($property).some(k => k.startsWith('em.overlay.'))
     let profile
     switch (compiler) {
         case 'llvm':
@@ -38,6 +41,7 @@ export function genScript(target: Target, postBuild = '') {
             throw new Error(`Unknown em.build.Compiler "${compiler}". Use llvm or gcc.`)
     }
     const fpu = !riscv && target.fpu ? 1 : 0
+    if (overlays) OverlayReportC.generate()
     const out = $outfile('build.sh', 0o755)
     out.addText(`#!/bin/sh
 set -e
@@ -68,7 +72,9 @@ ${profile.link}
 "$OBJDUMP" -t --demangle "$OUT/main.out" | tail -n +5 | sed -e 's/[FO] /  /' | sed -e 's/df /   /' > "$OUT/main.out.sym"
 sort -k1 "$OUT/main.out.sym" > "$OUT/main.out.syma"
 sort -k5 "$OUT/main.out.sym" > "$OUT/main.out.symn"
-"$OBJDUMP" -h "$OUT/main.out"
+"$OBJDUMP" -h "$OUT/main.out" > "$OUT/main.out.sect"
+cat "$OUT/main.out.sect"
+${overlays && compiler === 'llvm' ? 'node overlay-report.cjs' : ''}
 ${postBuild}
 `)
     out.close()
