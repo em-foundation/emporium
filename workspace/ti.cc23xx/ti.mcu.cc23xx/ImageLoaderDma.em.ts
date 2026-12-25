@@ -16,7 +16,6 @@ export namespace em$meta {
 
 //>> ---- em$targ ---- <<//
 
-const ALT_OFFSET = 128
 const ARB_4 = 0x00008000
 const ARB_16 = 0x00010000
 const CHANNEL = 6
@@ -48,8 +47,7 @@ export function load(handle: opaq_t): void {
     const plan = $cast2<ptr_t<u32>>($cast2<u32>(handle))
     if (plan[2] == 0) return
     setupHardware()
-    const idle = false
-    // const idle = IntrVec.PRIMASK_get() == 0
+    const idle = IntrVec.PRIMASK_get() == 0
     const idle_cfg = $R.CLKCTL.IDLECFG.$$
     const error_route = $R.EVTSVT.CPUIRQ4SEL.$$
     if (idle) {
@@ -63,6 +61,9 @@ export function load(handle: opaq_t): void {
     }
     for (const i of $range(DESC_WORDS)) {
         control[DESC + i] = plan[i]
+    }
+    if ((plan[2] & MODE_MASK) == MODE_MEM_SCATTER_GATHER) {
+        control[DESC + 1] = $R.DMA.ALTCTRL.$$ + ((DESC + DESC_WORDS - 1) << 2)
     }
     e$`__DMB()`
     $R.DMA.SETCHANNELEN.$$ = CHANNEL_MASK
@@ -112,9 +113,8 @@ export function prepare(image: $$<T.ImageDesc>): opaq_t {
     plan[next - 2] = (plan[next - 2] & ~MODE_MASK) | MODE_AUTO
     // Construct the primary descriptor for a chained transfer.
     if (chained) {
-        const alt_base = <u32>e$`&control[0]` + ALT_OFFSET
         plan[0] = base + (next - 1) * 4
-        plan[1] = alt_base + ((DESC + DESC_WORDS - 1) << 2)
+        plan[1] = 0
         plan[2] = WORD_CONTROL | ARB_4 | MODE_MEM_SCATTER_GATHER | ((count * DESC_WORDS - 1) << XFER_SIZE_S)
         plan[3] = 0
     }
@@ -148,6 +148,7 @@ function prepareSection(plan: ptr_t<u32>, next: u32, section: $$<T.SectionDesc>,
         plan[next + 3] = 0
         next += DESC_WORDS
         if (!clear) src += bytes
+        dst += bytes
         words -= count
     }
     return next

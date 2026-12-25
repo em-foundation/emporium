@@ -40,9 +40,7 @@ export namespace em$template {
     }
 
     export function exec(): void {
-        $['%%c+']
         ImageLoader.load(handle)
-        $['%%c-']
         entry()
     }
 }
