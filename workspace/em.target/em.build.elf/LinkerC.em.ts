@@ -62,6 +62,8 @@ function genOverlays(names: readonly string[]) {
 }
 
 function genOverlayImages(names: readonly string[]) {
+    out.addText(`        . = ALIGN(., 4);\n`)
+    out.addText(`        __overlay_images__ = .;\n`)
     for (const name of names) {
         out.addText(`        . = ALIGN(., 4);\n`)
         out.addText(`        __overlay_image_${name} = .;\n`)
@@ -186,7 +188,6 @@ export function genScript(mem_segs: MemSegs, xtra_segs: XtraSeg[] = [], options:
             const name = key.slice(prefix.length)
             const buckets = $property(key, '')
             overlayNames.push(name)
-            console.log(`overlay ${name}: ${buckets}`)
         }
         const stack_top = $sprintf('0x%08x', mem_segs.dmem_sram.orig + mem_segs.dmem_sram.len)
         const code_copy = mem_segs.cmem_sram.len == 0 ? mem_segs.imem_sram : mem_segs.cmem_sram
