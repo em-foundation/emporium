@@ -31,8 +31,12 @@
 
 [← EM•Reports index](README.md)
 
-## Related Reports
+## Related Reading
 
+- [EM•Bite #4 — Introducing EM•Scope](https://openem.org/em-bites/04-emscope/)
+- [EMR 6 — Cache Statistics and Instruction-Fetch Pressure](006-cache-statistics-and-instruction-fetch-pressure.md)
+- [EMR 8 — TI CC2340R5 Connection-Event Drilldown](008-ti-cc2340r5-connection-event-drilldown.md)
+- [EMR 14 — nRF91 Modem Host: Zephyr versus EM•Script](014-nrf91-modem-host-zephyr-vs-emscript.md)
 - [EMR 16 — BlueJoule-OTA: Zephyr versus EM•Script](016-bluejoule-ota-zephyr-versus-emscript.md)
 
 ## 1. Introduction
