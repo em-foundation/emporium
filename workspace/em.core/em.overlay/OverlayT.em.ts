@@ -9,15 +9,19 @@ export namespace em$template {
 
     export const $U = $declare('MODULE', OverlayI)
 
+    type Entry = cb_t<[]>
+
+    const entry = $config<Entry>($cb(null))
     const offset = $config<u32>(0)
 
     export namespace em$meta {
-        export function bind(...buckets: string[]): void {
+        export function bind(func: Entry, ...buckets: string[]): void {
             const prefix = 'em.overlay.'
             const keys = Object.keys($property).filter(key => key.startsWith(prefix))
             const index = keys.length
             const name = $U.uid.replace(/[^a-zA-Z0-9_]/g, '_')
             const ordinal = index.toString().padStart(4, '0')
+            entry.$$val = func
             offset.$$val = index * $sizeof<T.ImageDesc>()
             $property[`${prefix}${ordinal}_${name}`] = buckets.join(', ')
         }
@@ -40,6 +44,8 @@ export namespace em$template {
     }
 
     export function exec(): void {
+        ImageLoader.load(handle)
+        entry()
     }
 }
 

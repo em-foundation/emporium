@@ -103,6 +103,8 @@ export function load(handle: opaq_t): void {
     if ($R.DMA.ERROR.$$ & $R.DMA_ERROR_STATUS) fail()
     e$`__DMB()`
     $R.DMA.REQDONE.$$ = CHANNEL_MASK
+    e$`__DSB()`
+    e$`__ISB()`
 }
 
 export function prepare(image: $$<T.ImageDesc>): opaq_t {
