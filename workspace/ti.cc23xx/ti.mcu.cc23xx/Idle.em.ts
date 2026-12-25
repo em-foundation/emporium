@@ -57,11 +57,12 @@ function doSleep() {
 }
 
 export function exec() {
-    if (cur_level > 0) {
-        doPause()
-    } else {
-        doSleep()
-    }
+    doPause()
+    // if (cur_level > 0) {
+    //     doPause()
+    // } else {
+    //     doSleep()
+    // }
 }
 
 export function getLevel(): IdleI.SleepLevel {

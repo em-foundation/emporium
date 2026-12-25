@@ -16,6 +16,7 @@ export namespace em$meta {
 
 //>> ---- em$targ ---- <<//
 
+const ALT_OFFSET = 128
 const ARB_4 = 0x00008000
 const ARB_16 = 0x00010000
 const CHANNEL = 6
@@ -46,7 +47,9 @@ var zero: u32 = 0
 export function load(handle: opaq_t): void {
     const plan = $cast2<ptr_t<u32>>($cast2<u32>(handle))
     if (plan[2] == 0) return
-    const idle = IntrVec.PRIMASK_get() == 0
+    setupHardware()
+    const idle = false
+    // const idle = IntrVec.PRIMASK_get() == 0
     const idle_cfg = $R.CLKCTL.IDLECFG.$$
     const error_route = $R.EVTSVT.CPUIRQ4SEL.$$
     if (idle) {
@@ -58,9 +61,6 @@ export function load(handle: opaq_t): void {
         IntrVec.NVIC_enable(ERROR_IRQ)
         $R.DMA.DONEMASK.$$ |= CHANNEL_MASK
     }
-    $R.DMA.CLEARCHANNELEN.$$ = CHANNEL_MASK
-    $R.DMA.CLEARCHNLPRIALT.$$ = CHANNEL_MASK
-    $R.DMA.REQDONE.$$ = CHANNEL_MASK
     for (const i of $range(DESC_WORDS)) {
         control[DESC + i] = plan[i]
     }
@@ -112,26 +112,16 @@ export function prepare(image: $$<T.ImageDesc>): opaq_t {
     plan[next - 2] = (plan[next - 2] & ~MODE_MASK) | MODE_AUTO
     // Construct the primary descriptor for a chained transfer.
     if (chained) {
+        const alt_base = <u32>e$`&control[0]` + ALT_OFFSET
         plan[0] = base + (next - 1) * 4
-        plan[1] = $R.DMA.ALTCTRL.$$ + ((DESC + DESC_WORDS - 1) << 2)
+        plan[1] = alt_base + ((DESC + DESC_WORDS - 1) << 2)
         plan[2] = WORD_CONTROL | ARB_4 | MODE_MEM_SCATTER_GATHER | ((count * DESC_WORDS - 1) << XFER_SIZE_S)
         plan[3] = 0
     }
     return handle
 }
 
-export function startup(): void {
-    $R.CLKCTL.CLKENSET0.$$ = $R.CLKCTL_CLKENSET0_DMA
-    $R.DMA.CLEARCHANNELEN.$$ = CHANNEL_MASK
-    $R.DMA.CLEARCHNLPRIALT.$$ = CHANNEL_MASK
-    $R.DMA.CLEARBURST.$$ = CHANNEL_MASK
-    $R.DMA.SETREQMASK.$$ = CHANNEL_MASK
-    $R.DMA.DONEMASK.$$ &= ~CHANNEL_MASK
-    $R.DMA.REQDONE.$$ = CHANNEL_MASK
-    $R.DMA.ERROR.$$ = $R.DMA_ERROR_STATUS
-    $R.DMA.CTRL.$$ = <u32>e$`&control[0]`
-    $R.DMA.CFG.$$ |= $R.DMA_CFG_MASTERENABLE
-}
+export function startup(): void { }
 
 export function CPUIRQ4_isr$$() {
     IntrVec.NVIC_disable(ERROR_IRQ)
@@ -157,11 +147,24 @@ function prepareSection(plan: ptr_t<u32>, next: u32, section: $$<T.SectionDesc>,
         plan[next + 2] = control | ARB_16 | mode | ((count - 1) << XFER_SIZE_S)
         plan[next + 3] = 0
         next += DESC_WORDS
-        words -= count
         if (!clear) src += bytes
-        dst += bytes
+        words -= count
     }
     return next
+}
+
+function setupHardware(): void {
+    $R.CLKCTL.CLKENSET0.$$ = $R.CLKCTL_CLKENSET0_DMA
+    e$`__DSB()`
+    $R.DMA.CLEARCHANNELEN.$$ = CHANNEL_MASK
+    $R.DMA.CLEARCHNLPRIALT.$$ = CHANNEL_MASK
+    $R.DMA.CLEARBURST.$$ = CHANNEL_MASK
+    $R.DMA.SETREQMASK.$$ = CHANNEL_MASK
+    $R.DMA.DONEMASK.$$ &= ~CHANNEL_MASK
+    $R.DMA.REQDONE.$$ = CHANNEL_MASK
+    $R.DMA.ERROR.$$ = $R.DMA_ERROR_STATUS
+    $R.DMA.CTRL.$$ = <u32>e$`&control[0]`
+    $R.DMA.CFG.$$ |= $R.DMA_CFG_MASTERENABLE
 }
 
 function taskCount(size: u32): u32 {
