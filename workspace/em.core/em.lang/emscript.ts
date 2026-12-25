@@ -820,6 +820,20 @@ namespace em {
     }
 
     export const $property = new Proxy(getProperty, {
+        getOwnPropertyDescriptor(target, name) {
+            const desc = Reflect.getOwnPropertyDescriptor(target, name)
+            if (desc) return desc
+            if (!Object.hasOwn(PROPS, name)) return undefined
+            return {
+                configurable: true,
+                enumerable: true,
+                writable: true,
+                value: PROPS[name as string],
+            }
+        },
+        ownKeys(target) {
+            return [...new Set([...Reflect.ownKeys(target), ...Object.keys(PROPS)])]
+        },
         set(_getter, name, value) {
             if (typeof name !== 'string') return false
             const props = { ...PROPS, [name]: value }
