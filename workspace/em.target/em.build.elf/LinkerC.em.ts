@@ -65,14 +65,20 @@ function genOverlayImages(names: readonly string[]) {
     for (const name of names) {
         out.addText(`        . = ALIGN(., 4);\n`)
         out.addText(`        __overlay_image_${name} = .;\n`)
+        // text (including rodata)
         out.addText(`        LONG(LOADADDR(.${name}));\n`)
         out.addText(`        LONG(ADDR(.${name}));\n`)
-        out.addText(`        LONG(SIZEOF(.${name}) / 4);\n`)
+        out.addText(`        LONG(SIZEOF(.${name}));\n`)
+        // rodata
+        out.addText(`        LONG(0); LONG(0); LONG(0);\n`)
+        // data
         out.addText(`        LONG(LOADADDR(.${name}_data));\n`)
         out.addText(`        LONG(ADDR(.${name}_data));\n`)
-        out.addText(`        LONG(SIZEOF(.${name}_data) / 4);\n`)
+        out.addText(`        LONG(SIZEOF(.${name}_data));\n`)
+        // bss
+        out.addText(`        LONG(0);\n`)
         out.addText(`        LONG(ADDR(.${name}_bss));\n`)
-        out.addText(`        LONG(SIZEOF(.${name}_bss) / 4);\n`)
+        out.addText(`        LONG(SIZEOF(.${name}_bss));\n`)
     }
 }
 
@@ -97,7 +103,7 @@ function genInitArray() {
     `)
 }
 
-export function genScript(mem_segs: MemSegs, xtra_segs: XtraSeg[] = [], options: { initArray?: boolean, minFlashStack?: u32, overlayNames?: readonly string[] } = {}) {
+export function genScript(mem_segs: MemSegs, xtra_segs: XtraSeg[] = [], options: { initArray?: boolean, minFlashStack?: u32 } = {}) {
     const use_sram = $property('em.build.BootFlash', false)
     if (!use_sram) {
         const stack_top = $sprintf('0x%08x', mem_segs.dmem_flash.orig + mem_segs.dmem_flash.len)
@@ -179,6 +185,7 @@ export function genScript(mem_segs: MemSegs, xtra_segs: XtraSeg[] = [], options:
             if (!key.startsWith(prefix)) continue
             const name = key.slice(prefix.length)
             const buckets = $property(key, '')
+            overlayNames.push(name)
             console.log(`overlay ${name}: ${buckets}`)
         }
         const stack_top = $sprintf('0x%08x', mem_segs.dmem_sram.orig + mem_segs.dmem_sram.len)
