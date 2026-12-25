@@ -48,8 +48,9 @@ export function em$configure() {
 }
 
 export function em$generate() {
+
     const overlayNames = new Set<string>()
-    for (const uid of $$used) {
+    for (const uid of $$uses.keys()) {
         const unit = $$units.get(uid)
         if (unit?.$U.kind !== 'MODULE') continue
         const overlay = unit.em$meta?.em$overlay

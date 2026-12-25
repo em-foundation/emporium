@@ -7,7 +7,6 @@ const biases_tab = $table<i32>()
 const quant_steps_tab = $table<f32>()
 
 export namespace em$meta {
-    export const em$overlay = 'encoder'
     const weight_vals = [
         -26, 48, 20, -7, 52, 46, 19, -43, 3, -10, 3, -9, 1, -25, 0, -15, -18, 7, 8, -8,
         4, 28, -10, -27, -29, 12, 26, -13, -41, 21, 29, -24, -37, -50, 41, 5, 61, 11, 20, -9,

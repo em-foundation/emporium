@@ -1118,7 +1118,7 @@ declare global {
     const t$: typeof em.t$
     const $$tdefs: ReadonlyMap<string, string>
     const $$units: ReadonlyMap<string, any>
-    const $$used: ReadonlySet<string>
+    const $$uses: ReadonlyMap<string, ReadonlySet<string>>
     const __$declare: typeof em.__$declare
 
 }
