@@ -49,14 +49,6 @@ export function em$configure() {
 
 export function em$generate() {
 
-    const overlayNames = new Set<string>()
-    for (const uid of $$uses.keys()) {
-        const unit = $$units.get(uid)
-        if (unit?.$U.kind !== 'MODULE') continue
-        const overlay = unit.em$meta?.em$overlay
-        if (typeof overlay !== 'string') continue
-        overlayNames.add(overlay)
-    }
     const linkerOptions = CompilerC.genScript({ cpu: 'cortex-m0plus', fpu: false })
     LinkerC.genScript(
         {
@@ -72,7 +64,7 @@ export function em$generate() {
             { name: 'FLASH_RADIO', sect: '.radio_firmware', desc: { orig: 0x0007c000, len: 0x4000 } },
             { name: 'FLASH_CCFG', sect: '.ccfg', desc: { orig: 0x4e020000, len: 0x800 } }
         ],
-        { ...linkerOptions, overlayNames: Array.from(overlayNames) }
+        { ...linkerOptions }
     )
     const tools = $property('em.build.ToolsHome', '')
     const dslite =

@@ -173,7 +173,14 @@ export function genScript(mem_segs: MemSegs, xtra_segs: XtraSeg[] = [], options:
         }
     } else {
         // use_sram
-        const overlayNames = options.overlayNames ?? []
+        const overlayNames: string[] = []
+        const prefix = 'em.overlay.'
+        for (const key of Object.keys($property).sort()) {
+            if (!key.startsWith(prefix)) continue
+            const name = key.slice(prefix.length)
+            const buckets = $property(key, '')
+            console.log(`overlay ${name}: ${buckets}`)
+        }
         const stack_top = $sprintf('0x%08x', mem_segs.dmem_sram.orig + mem_segs.dmem_sram.len)
         const code_copy = mem_segs.cmem_sram.len == 0 ? mem_segs.imem_sram : mem_segs.cmem_sram
         const code_copy_addr = $sprintf('0x%08x', code_copy.orig)
