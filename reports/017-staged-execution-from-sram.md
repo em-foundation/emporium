@@ -33,6 +33,7 @@
 
 ## Related Reading
 
+- [EM•Bite #3 — BlueJoule: Same HW, Different SW, Lower Energy](https://openem.org/em-bites/03-bluejoule/)
 - [EM•Bite #4 — Introducing EM•Scope](https://openem.org/em-bites/04-emscope/)
 - [EMR 6 — Cache Statistics and Instruction-Fetch Pressure](006-cache-statistics-and-instruction-fetch-pressure.md)
 - [EMR 8 — TI CC2340R5 Connection-Event Drilldown](008-ti-cc2340r5-connection-event-drilldown.md)
@@ -252,6 +253,6 @@ Although demonstrated within a single computational phase, the same architecture
 
 An interesting direction for further investigation is the CC2340R2, which provides just 28 KiB of SRAM. Supporting the same ML workload on this device would require further reductions in the resident footprint or finer-grained decomposition of the model. This introduces a broader challenge: partitioning ML models according to the memory constraints of their target devices.
 
-The architecture is not specific to the CC23xx family. Other MCU targets where SRAM execution offers energy advantages are natural candidates for further exploration. On devices supporting selective SRAM retention, staged execution may also offer opportunities to reduce sleep energy. Earlier work on the Nordic nRF9151, documented in [EMR 14](014-nrf91-modem-host-zephyr-vs-emscript.md), demonstrated SRAM execution with retention of a single 32 KB memory block.
+The architecture is not specific to the CC23xx family. Earlier investigations documented in [EM•Bite #3](https://openem.org/em-bites/03-bluejoule/) demonstrated the energy efficiency of executing the entire BlueJoule-GATT workload from SRAM on the Nordic nRF54L15 RISC-V CPU. On devices supporting selective SRAM retention, staged execution may also offer opportunities to reduce sleep energy. Earlier work on the Nordic nRF9151, documented in [EMR 14](014-nrf91-modem-host-zephyr-vs-emscript.md), demonstrated SRAM execution with retention of a single 32 KB memory block.
 
 By treating flash primarily as bulk storage and SRAM as an application-managed execution resource, staged execution opens new opportunities for deploying sophisticated computational workloads on energy-constrained embedded systems.
