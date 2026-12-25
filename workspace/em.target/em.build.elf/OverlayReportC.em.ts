@@ -15,7 +15,7 @@ for (const line of map.split(/\r?\n/)) {
     if (!m) continue
     const size = parseInt(m[1], 16)
     const name = m[2].trim()
-    if (/^\.\S+$/.test(name)) {
+    if (/^\.[^\s:()]+$/.test(name)) {    
         sections.set(name, size)
         continue
     }
