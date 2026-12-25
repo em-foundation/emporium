@@ -9,4 +9,5 @@ export interface $I {
     em$meta: em$meta
     load(handle: opaq_t): void
     prepare(image: $$<T.ImageDesc>): opaq_t
+    startup(): void
 }

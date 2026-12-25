@@ -10,6 +10,9 @@ export namespace em$meta { }
 
 //>> ---- em$targ ---- <<//
 
+export function em$startup(): void {
+    Impl.startup()
+}
 export function load(handle: opaq_t): void {
     Impl.load(handle)
 }

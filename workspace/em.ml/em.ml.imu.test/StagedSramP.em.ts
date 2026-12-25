@@ -10,8 +10,8 @@ export const Encode = $clone(OverlayT)
 
 export namespace em$meta {
     export function em$configure() {
-        Decode.em$meta.bind($cb(DecodeEntry.run), 'em.ml.imu.decode')
-        Encode.em$meta.bind($cb(EncodeEntry.run), 'em.ml.imu.encode')
+        Decode.em$meta.bind($cb('run', 'em_ml_imu_decode_Entry'), 'em.ml.imu.decode')
+        Encode.em$meta.bind($cb('run', 'em_ml_imu_encode_Entry'), 'em.ml.imu.encode')
     }
 }
 
@@ -20,4 +20,6 @@ export namespace em$meta {
 export function em$run(): void {
     Decode.dump()
     Encode.dump()
+    Encode.exec()
+    Decode.exec()
 }
