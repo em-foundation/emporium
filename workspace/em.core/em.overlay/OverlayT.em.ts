@@ -9,8 +9,12 @@ export namespace em$template {
 
     export namespace em$meta {
         export function bind(...buckets: string[]): void {
+            const prefix = 'em.overlay.'
+            const keys = Object.keys($property).filter(key => key.startsWith(prefix))
+            const index = keys.length
             const name = $U.uid.replace(/[^a-zA-Z0-9_]/g, '_')
-            $property[`em.overlay.${name}`] = buckets.join(', ')
+            const ordinal = index.toString().padStart(4, '0')
+            $property[`${prefix}${ordinal}_${name}`] = buckets.join(', ')
         }
     }
 
