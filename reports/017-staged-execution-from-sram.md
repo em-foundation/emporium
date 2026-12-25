@@ -194,3 +194,55 @@ The staged implementation fits comfortably within the 36 KiB of available SRAM, 
 The distinction between storage capacity and execution memory is fundamental to this architecture. Flash serves as bulk storage for the complete application, while SRAM accommodates only the resident image and the current computational stage.
 
 A workload that would otherwise require more than 53 KB of executable memory can now execute entirely from SRAM on the same device.
+
+## 7. Energy Measurements
+
+Using EM•Scope, we compare two implementations of the same computational workload on the CC2340R5:
+
+- **Monolithic flash:** Execute the encoder and decoder directly from flash.
+- **Staged SRAM:** Load and execute each overlay sequentially from SRAM.
+
+Both implementations follow a wake–work–sleep execution pattern, performing the analysis once per second.
+
+![Monolithic flash versus staged SRAM](assets/017-fig1.png)
+
+<p align="center"><em>Power profiles of monolithic flash and staged SRAM execution.</em></p>
+
+The power profiles reveal two distinct advantages of staged SRAM execution: lower active power and shorter execution time.
+
+| Metric | Monolithic flash | Staged SRAM | Reduction |
+| --- | ---: | ---: | ---: |
+| Duration (ms) | 22.38 | 19.32 | 13.7% |
+| Average power (mW) | 6.91 | 5.25 | 24.0% |
+| Energy (µJ) | 154.72 | 101.46 | 34.4% |
+
+The staged SRAM measurements include the overhead of loading both overlays. DMA descriptor preparation occurs once during system startup and is excluded from these recurring workload measurements.
+
+Despite transferring nearly 50 KB from flash to SRAM during each wake cycle, staged execution completes the entire workload approximately 3 ms sooner than monolithic flash execution.
+
+The combination of shorter execution time and lower active power yields approximately 35% energy savings.
+
+Both implementations also exhibit sleep currents of approximately 0.6 µA, preserving the low-power characteristics of the CC2340R5 with full SRAM retention.
+
+These results demonstrate that staged execution not only enables SRAM execution of a workload exceeding available memory, but also delivers substantial energy savings after accounting for overlay loading.
+
+## 8. Conclusions
+
+Staged execution enables applications to exploit the energy advantages of SRAM execution even when their software footprint exceeds available SRAM.
+
+Using a predictive-maintenance ML workload with approximately 45,000 model parameters, we demonstrated this approach on the TI CC2340R5. Despite the overhead of dynamically loading two overlays, staged execution reduces energy consumption by approximately 35% while also reducing execution time.
+
+Several architectural principles emerge from this investigation:
+
+- Partitioning applications into sequential computational stages.
+- Managing the application working set explicitly rather than relying on hardware caching.
+- Exploiting DMA to minimize image-loading overhead.
+- Moving computation from runtime to startup and build time.
+
+Although demonstrated within a single computational phase, the same architecture can accommodate complete applications comprising acquisition, analysis, and communication phases.
+
+An interesting direction for further investigation is the CC2340R2, which provides just 28 KiB of SRAM. Supporting the same ML workload on this device would require further reductions in the resident footprint or finer-grained decomposition of the model. This introduces a broader challenge: partitioning ML models according to the memory constraints of their target devices.
+
+The architecture is not specific to the CC23xx family. Other MCU targets where SRAM execution offers energy advantages are natural candidates for further exploration. On devices supporting selective SRAM retention, staged execution may also offer opportunities to reduce sleep energy.
+
+By treating flash primarily as bulk storage and SRAM as an application-managed execution resource, staged execution opens new opportunities for deploying sophisticated computational workloads on energy-constrained embedded systems.
