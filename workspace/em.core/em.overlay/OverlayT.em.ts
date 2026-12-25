@@ -39,10 +39,6 @@ export namespace em$template {
         handle = ImageLoader.prepare(image)
     }
 
-    export function dump(): void {
-        printf`offset=%d handle=%08x\n`(<i32>offset, $cast2<u32>(handle))
-    }
-
     export function exec(): void {
         ImageLoader.load(handle)
         entry()
