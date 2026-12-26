@@ -13,6 +13,8 @@ import * as LedT from '@em.utils/LedT.em'
 import * as Mcu from '@ren.mcu.da1453x/Mcu.em'
 import * as OneShot from '@ren.mcu.da1453x/OneShotTimer0.em'
 import * as Poller from '@em.mcu/Poller.em'
+import * as Rtc from '@ren.mcu.da1453x/Rtc.em'
+import * as Uptimer from '@em.utils/UptimerRtc.em'
 import * as GlobalInterrupts from '@em.arch.arm/GlobalInterrupts.em'
 
 export { OneShot }
@@ -71,6 +73,8 @@ export function em$configure(): void {
     Common.BusyWait.$$dlg = BusyWait
     Common.GlobalInterrupts.$$dlg = GlobalInterrupts
     Common.Idle.$$dlg = Idle
+    Common.Uptimer.$$dlg = Uptimer
+    Uptimer.Rtc.$$dlg = Rtc
     Poller.OneShot.$$dlg = OneShot
     Common.Mcu.$$dlg = Mcu
     FlashCsPin.pin_num.$$val = extFlashCS

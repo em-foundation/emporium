@@ -1,7 +1,8 @@
 import '@$$emscript'
-export const $U = $declare('MODULE')
+export const $U = $declare('MODULE', RtcI)
 
 import * as $R from '@ren.distro.da1453x/REGS.em'
+import * as RtcI from '@em.hal/RtcI.em'
 import * as T from '@em.utils/TimeTypes.em'
 
 export namespace em$meta { }
@@ -25,6 +26,20 @@ export function em$startup(): void {
     $R.RTC.RTC_CALENDAR.$$ = EPOCH_CALENDAR
     while (($R.RTC.RTC_STATUS.$$ & VALID_CLOCK) != VALID_CLOCK) { }
     $R.RTC.RTC_CONTROL.$$ &= ~stop_clock
+}
+
+export function disable(): void {
+    // Alarm operations are deferred until after the uptime test.
+    fail()
+}
+
+export function enable(thresh: T.RtcThresh, handler: RtcI.Handler): void {
+    fail()
+}
+
+export function toThresh(qsecs: T.Secs30p2): T.RtcThresh {
+    fail()
+    return 0
 }
 
 export function getRawTime(): T.RawTime {
