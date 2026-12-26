@@ -11,6 +11,10 @@ import * as GpioT from '@ren.mcu.da1453x/GpioT.em'
 import * as Idle from '@ren.mcu.da1453x/Idle.em'
 import * as LedT from '@em.utils/LedT.em'
 import * as Mcu from '@ren.mcu.da1453x/Mcu.em'
+import * as OneShot from '@ren.mcu.da1453x/OneShotTimer0.em'
+import * as GlobalInterrupts from '@em.arch.arm/GlobalInterrupts.em'
+
+export { OneShot }
 
 export const AppLed = $clone(LedT)
 export const AppLedPin = $clone(GpioT)
@@ -64,6 +68,7 @@ export function em$configure(): void {
     SysLedPin.pin_num.$$val = sysLed
     BusyWait.scalar.$$val = 2
     Common.BusyWait.$$dlg = BusyWait
+    Common.GlobalInterrupts.$$dlg = GlobalInterrupts
     Common.Idle.$$dlg = Idle
     Common.Mcu.$$dlg = Mcu
     FlashCsPin.pin_num.$$val = extFlashCS

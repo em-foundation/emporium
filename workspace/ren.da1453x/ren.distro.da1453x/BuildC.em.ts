@@ -4,12 +4,41 @@ export const $U = $declare('COMPOSITE')
 import * as ArmStartupC from '@em.arch.arm/StartupC.em'
 import * as BoardC from '@ren.distro.da1453x/BoardC.em'
 import * as IntrVec from '@em.arch.arm/IntrVec.em'
+import * as IsrDebug from '@em.arch.arm/IsrDebug.em'
 import * as IsrEmpty from '@em.arch.arm/IsrEmpty.em'
 import * as LinkerC from '@em.build.elf/LinkerC.em'
 import * as TargC from '@em.lang/TargC.em'
 import * as CompilerC from '@em.target.compiler/CompilerC.em'
 import * as REGS from '@ren.distro.da1453x/REGS.em'
 import * as StartupC from '@ren.distro.da1453x/StartupC.em'
+
+// DA14531 IRQ numbers 0–23, in vendor IRQn order.
+const NVIC_INTRS = [
+    'BLE_WAKEUP_LP',
+    'BLE_GEN',
+    'UART',
+    'UART2',
+    'I2C',
+    'SPI',
+    'ADC',
+    'KEYBRD',
+    'BLE_RF_DIAG',
+    'RF_CAL',
+    'GPIO0',
+    'GPIO1',
+    'GPIO2',
+    'GPIO3',
+    'GPIO4',
+    'SWTIM',
+    'WKUP_QUADEC',
+    'SWTIM1',
+    'RTC',
+    'DMA',
+    'XTAL32M_RDY',
+    'RESERVED21',
+    'RESERVED22',
+    'RESERVED23',
+]
 
 export function em$configure() {
     $using(ArmStartupC)
@@ -20,7 +49,8 @@ export function em$configure() {
     $using(REGS)
     $using(StartupC)
     $using(TargC)
-    IntrVec.IsrDefault.$$dlg = IsrEmpty
+    IntrVec.IsrDefault.$$dlg = $isbare() ? IsrEmpty : IsrDebug
+    for (const name of NVIC_INTRS) IntrVec.em$meta.addIntr(name)
 }
 
 export function em$generate() {

@@ -11,6 +11,7 @@ export function em$generate() {
 export interface SYS_t {
     SET_FREEZE: Pick<$Reg, '$h'>
     SYS_STAT: Pick<$Reg, '$h'>
+    POWER_AON_CTRL: Pick<$Reg, '$h'>
 }
 
 export const SYS = {} as SYS_t
@@ -39,6 +40,15 @@ export interface CLK_t {
 
 export const CLK = {} as CLK_t
 
+export interface TIMER0_t {
+    TIMER0_CTRL: Pick<$Reg, '$h'>
+    TIMER0_ON: Pick<$Reg, '$h'>
+    TIMER0_RELOAD_M: Pick<$Reg, '$h'>
+    TIMER0_RELOAD_N: Pick<$Reg, '$h'>
+}
+
+export const TIMER0 = {} as TIMER0_t
+
 export interface UART2_t {
     UART2_LCR: Pick<$Reg, '$h'>
     UART2_DLF: Pick<$Reg, '$h'>
@@ -58,6 +68,13 @@ export const DIR_INPUT = 0x0
 export const DIR_OUTPUT = 0x300
 export const DIR_PULLDOWN = 0x200
 export const DIR_PULLUP = 0x100
+export const RC32K_HIGH_SPEED_FORCE = 0x10
+export const RC32K_LOW_SPEED_FORCE = 0x20
+export const TIM0_CTRL = 0x1
+export const TIM0_CLK_SEL = 0x2
+export const TIM0_CLK_DIV = 0x4
+export const TMR_ENABLE = 0x8
+export const TMR_DIV = 0x3
 export const XTAL32M_DISABLE = 0x4
 export const XTAL32M_SETTLED = 0x80
 export const SYS_CLK_SEL = 0x3
