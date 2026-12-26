@@ -11,6 +11,7 @@ export function em$generate() {
 export interface SYS_t {
     SET_FREEZE: Pick<$Reg, '$h'>
     SYS_STAT: Pick<$Reg, '$h'>
+    PMU_CTRL: Pick<$Reg, '$h'>
     POWER_AON_CTRL: Pick<$Reg, '$h'>
 }
 
@@ -36,6 +37,7 @@ export const PAD = {} as PAD_t
 export interface CLK_t {
     CLK_CTRL: Pick<$Reg, '$h'>
     CLK_PER: Pick<$Reg, '$h'>
+    CLK_RTCDIV: Pick<$Reg, '$$'>
 }
 
 export const CLK = {} as CLK_t
@@ -48,6 +50,22 @@ export interface TIMER0_t {
 }
 
 export const TIMER0 = {} as TIMER0_t
+
+export interface RTC_t {
+    RTC_CONTROL: Pick<$Reg, '$$'>
+    RTC_HOUR_MODE: Pick<$Reg, '$$'>
+    RTC_TIME: Pick<$Reg, '$$'>
+    RTC_CALENDAR: Pick<$Reg, '$$'>
+    RTC_TIME_ALARM: Pick<$Reg, '$$'>
+    RTC_CALENDAR_ALARM: Pick<$Reg, '$$'>
+    RTC_ALARM_ENABLE: Pick<$Reg, '$$'>
+    RTC_EVENT_FLAGS: Pick<$Reg, '$$'>
+    RTC_INTERRUPT_ENABLE: Pick<$Reg, '$$'>
+    RTC_INTERRUPT_DISABLE: Pick<$Reg, '$$'>
+    RTC_STATUS: Pick<$Reg, '$$'>
+}
+
+export const RTC = {} as RTC_t
 
 export interface UART2_t {
     UART2_LCR: Pick<$Reg, '$h'>
@@ -79,6 +97,45 @@ export const XTAL32M_DISABLE = 0x4
 export const XTAL32M_SETTLED = 0x80
 export const SYS_CLK_SEL = 0x3
 export const RUNNING_AT_XTAL32M = 0x80
+export const TIM_SLEEP = 0x2
+export const TIM_IS_UP = 0x8
+export const RTC_DIV_FRAC = 0x3ff
+export const RTC_DIV_INT = 0x7fc00
+export const RTC_DIV_DENOM = 0x80000
+export const RTC_DIV_ENABLE = 0x100000
+export const RTC_TIME_DISABLE = 0x1
+export const RTC_CAL_DISABLE = 0x2
+export const RTC_HMS = 0x1
+export const RTC_TIME_H_U = 0xf
+export const RTC_TIME_H_T = 0xf0
+export const RTC_TIME_S_U = 0xf00
+export const RTC_TIME_S_T = 0x7000
+export const RTC_TIME_M_U = 0xf0000
+export const RTC_TIME_M_T = 0x700000
+export const RTC_TIME_HR_U = 0xf000000
+export const RTC_TIME_HR_T = 0x30000000
+export const RTC_DAY = 0x7
+export const RTC_CAL_M_U = 0x78
+export const RTC_CAL_M_T = 0x80
+export const RTC_CAL_D_U = 0xf00
+export const RTC_CAL_D_T = 0x3000
+export const RTC_CAL_Y_U = 0xf0000
+export const RTC_CAL_Y_T = 0xf00000
+export const RTC_CAL_C_U = 0xf000000
+export const RTC_CAL_C_T = 0x30000000
+export const RTC_ALARM_HOS_EN = 0x1
+export const RTC_ALARM_SEC_EN = 0x2
+export const RTC_ALARM_MIN_EN = 0x4
+export const RTC_ALARM_HOUR_EN = 0x8
+export const RTC_ALARM_DATE_EN = 0x10
+export const RTC_ALARM_MNTH_EN = 0x20
+export const RTC_EVENT_ALRM = 0x40
+export const RTC_ALRM_INT_EN = 0x40
+export const RTC_ALRM_INT_DIS = 0x40
+export const RTC_VALID_TIME = 0x1
+export const RTC_VALID_CAL = 0x2
+export const RTC_VALID_TIME_ALM = 0x4
+export const RTC_VALID_CAL_ALM = 0x8
 export const UART2_ENABLE = 0x40
 export const UART_DLAB = 0x80
 export const UART_TEMT = 0x40
