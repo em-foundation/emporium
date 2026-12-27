@@ -17,6 +17,7 @@ import * as Poller from '@em.mcu/Poller.em'
 import * as Rtc from '@ren.mcu.da1453x/Rtc.em'
 import * as Uptimer from '@em.utils/UptimerRtc.em'
 import * as GlobalInterrupts from '@em.arch.arm/GlobalInterrupts.em'
+import * as UsCounter from '@em.arch.arm/UsCounterSystick.em'
 
 export { OneShot }
 
@@ -76,6 +77,8 @@ export function em$configure(): void {
     Common.GlobalInterrupts.$$dlg = GlobalInterrupts
     Common.Idle.$$dlg = Idle
     Common.Uptimer.$$dlg = Uptimer
+    Common.UsCounter.$$dlg = UsCounter
+    UsCounter.MHZ_P.$$val = 16
     AlarmMgr.Rtc.$$dlg = Rtc
     Uptimer.Rtc.$$dlg = Rtc
     Poller.OneShot.$$dlg = OneShot
