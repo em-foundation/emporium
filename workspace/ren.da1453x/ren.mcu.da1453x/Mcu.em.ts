@@ -17,18 +17,25 @@ export function isWarm(): bool_t {
 }
 
 export function startup(): void {
-    $R.SYS.SET_FREEZE.$h = $R.FRZ_WDOG
     // Boot ROM hands off on the RC oscillator. Use the crystal for UART timing.
-    $R.CLK.CLK_CTRL.$h &= ~$R.XTAL32M_DISABLE
-    while (!($R.SYS.SYS_STAT.$h & $R.XTAL32M_SETTLED)) { }
-    $R.CLK.CLK_CTRL.$h &= ~$R.SYS_CLK_SEL
-    while (!($R.CLK.CLK_CTRL.$h & $R.RUNNING_AT_XTAL32M)) { }
+    selectCrystalClock()
     // Timer0 uses the RC oscillator in its 32 kHz mode.
     const power_aon = $R.SYS.POWER_AON_CTRL.$h
     $R.SYS.POWER_AON_CTRL.$h = (power_aon & ~$R.RC32K_HIGH_SPEED_FORCE) | $R.RC32K_LOW_SPEED_FORCE
     // Boot ROM has loaded SRAM. Deselect flash before DbgB takes over SCK.
-    FlashCsPin.set()
-    FlashCsPin.makeOutput()
+    deselectFlash()
     Debug.startup()
     $['%%a:'](2)
+}
+
+export function selectCrystalClock(): void {
+    $R.CLK.CLK_CTRL.$h &= ~$R.XTAL32M_DISABLE
+    while (!($R.SYS.SYS_STAT.$h & $R.XTAL32M_SETTLED)) { }
+    $R.CLK.CLK_CTRL.$h &= ~$R.SYS_CLK_SEL
+    while (!($R.CLK.CLK_CTRL.$h & $R.RUNNING_AT_XTAL32M)) { }
+}
+
+export function deselectFlash(): void {
+    FlashCsPin.set()
+    FlashCsPin.makeOutput()
 }

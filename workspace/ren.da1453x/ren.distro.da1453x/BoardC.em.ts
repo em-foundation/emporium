@@ -59,6 +59,7 @@ export function em$configure(): void {
     AppLedPin.pin_num.$$val = appLed
     AppOutPin.pin_num.$$val = appOut
     BoardController.Led.$$dlg = SysLed
+    BoardController.ready_delay_usecs.$$val = 1_000_000
     DbgA.pin_num.$$val = sysDbgA
     Debug.DbgA.$$dlg = DbgA
     DbgB.pin_num.$$val = sysDbgB
