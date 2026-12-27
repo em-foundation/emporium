@@ -1,6 +1,7 @@
 import '@$$emscript'
 export const $U = $declare('COMPOSITE')
 
+import * as AlarmMgr from '@em.utils/AlarmMgr.em'
 import * as BoardController from '@em.utils/BoardController.em'
 import * as BusyWait from '@em.utils/BusyWait.em'
 import * as Common from '@em.mcu/Common.em'
@@ -74,6 +75,7 @@ export function em$configure(): void {
     Common.GlobalInterrupts.$$dlg = GlobalInterrupts
     Common.Idle.$$dlg = Idle
     Common.Uptimer.$$dlg = Uptimer
+    AlarmMgr.Rtc.$$dlg = Rtc
     Uptimer.Rtc.$$dlg = Rtc
     Poller.OneShot.$$dlg = OneShot
     Common.Mcu.$$dlg = Mcu

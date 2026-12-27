@@ -2,10 +2,15 @@ import '@$$emscript'
 export const $U = $declare('MODULE', RtcI)
 
 import * as $R from '@ren.distro.da1453x/REGS.em'
+import * as IntrVec from '@em.arch.arm/IntrVec.em'
 import * as RtcI from '@em.hal/RtcI.em'
 import * as T from '@em.utils/TimeTypes.em'
 
-export namespace em$meta { }
+export namespace em$meta {
+    export function em$construct(): void {
+        IntrVec.em$meta.useIntr('RTC')
+    }
+}
 
 //>> ---- em$targ ---- <<//
 
@@ -13,6 +18,12 @@ const EPOCH_YEAR = 2000
 const EPOCH_CALENDAR = 0x2000_010f // 2000-01-01, weekday 7 (Saturday).
 const CALENDAR_MASK = 0x3fff_ffff // Exclude the change flag and reserved top bit.
 const VALID_CLOCK = $R.RTC_VALID_TIME | $R.RTC_VALID_CAL
+const VALID_ALARM = $R.RTC_VALID_TIME_ALM | $R.RTC_VALID_CAL_ALM
+const ALARM_FIELDS = $R.RTC_ALARM_MNTH_EN | $R.RTC_ALARM_DATE_EN | $R.RTC_ALARM_HOUR_EN |
+    $R.RTC_ALARM_MIN_EN | $R.RTC_ALARM_SEC_EN | $R.RTC_ALARM_HOS_EN
+const IRQn = e$`RTC_IRQn`
+
+var cur_handler: RtcI.Handler = $null
 
 export function em$startup(): void {
     $R.SYS.PMU_CTRL.$h &= ~$R.TIM_SLEEP
@@ -29,17 +40,58 @@ export function em$startup(): void {
 }
 
 export function disable(): void {
-    // Alarm operations are deferred until after the uptime test.
-    fail()
+    IntrVec.NVIC_disable(IRQn)
+    $R.RTC.RTC_INTERRUPT_DISABLE.$$ = $R.RTC_ALRM_INT_DIS
+    $R.RTC.RTC_ALARM_ENABLE.$$ = 0
+    const _events = $R.RTC.RTC_EVENT_FLAGS.$$
+    IntrVec.NVIC_clear(IRQn)
+    cur_handler = $null
 }
 
 export function enable(thresh: T.RtcThresh, handler: RtcI.Handler): void {
-    fail()
+    disable()
+    const secs = thresh >> 2
+    const hundredths = (thresh & 3) * 25
+    const hours = (secs / T.SECONDS_PER_HOUR) % T.HOURS_PER_DAY
+    const minutes = (secs / T.SECONDS_PER_MINUTE) % T.MINUTES_PER_HOUR
+    const seconds = secs % T.SECONDS_PER_MINUTE
+    $R.RTC.RTC_TIME_ALARM.$$ = (toBcd(hours) << 24) | (toBcd(minutes) << 16) |
+        (toBcd(seconds) << 8) | toBcd(hundredths)
+    $R.RTC.RTC_CALENDAR_ALARM.$$ = calendarAlarm(secs / T.SECONDS_PER_DAY)
+    while (($R.RTC.RTC_STATUS.$$ & VALID_ALARM) != VALID_ALARM) { }
+    cur_handler = handler
+    $R.RTC.RTC_ALARM_ENABLE.$$ = ALARM_FIELDS
+    $R.RTC.RTC_INTERRUPT_ENABLE.$$ = $R.RTC_ALRM_INT_EN
+    IntrVec.NVIC_enable(IRQn)
 }
 
 export function toThresh(qsecs: T.Secs30p2): T.RtcThresh {
-    fail()
-    return 0
+    return qsecs
+}
+
+export function RTC_isr$$(): void {
+    const events = $R.RTC.RTC_EVENT_FLAGS.$$
+    const handler = cur_handler
+    disable()
+    if ((events & $R.RTC_EVENT_ALRM) && handler != $null) handler()
+}
+
+function calendarAlarm(days: u32): u32 {
+    let year = EPOCH_YEAR
+    while (days >= daysBeforeYear(year + 1) - daysBeforeYear(year)) {
+        days -= daysBeforeYear(year + 1) - daysBeforeYear(year)
+        year++
+    }
+    let month = 1
+    while (days >= daysInMonth(year, month)) {
+        days -= daysInMonth(year, month)
+        month++
+    }
+    return (toBcd(days + 1) << 8) | (toBcd(month) << 3)
+}
+
+function toBcd(value: u32): u32 {
+    return ((value / 10) << 4) | (value % 10)
 }
 
 export function getRawTime(): T.RawTime {

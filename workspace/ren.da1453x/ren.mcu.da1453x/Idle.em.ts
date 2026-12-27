@@ -37,14 +37,19 @@ export function wakeup(): void { }
 
 function doPause(): void {
     $['%%b:'](1)
-    $['%%b-']
-    IntrVec.PRIMASK_set(1)
-    e$`asm volatile ("wfi")`
-    $['%%b+']
-    IntrVec.PRIMASK_set(0)
+    waitForInterrupt()
 }
 
 function doSleep(): void {
-    // Deep sleep is deferred until the RTC and wake path are in place.
-    fail()
+    $['%%b:'](2)
+    waitForInterrupt()
+}
+
+function waitForInterrupt(): void {
+    $['%%b-']
+    IntrVec.PRIMASK_set(1)
+    e$`SCB->SCR &= ~SCB_SCR_SLEEPDEEP_Msk`
+    e$`asm volatile ("wfi")`
+    $['%%b+']
+    IntrVec.PRIMASK_set(0)
 }
