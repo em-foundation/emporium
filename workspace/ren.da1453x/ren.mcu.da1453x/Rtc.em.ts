@@ -50,14 +50,14 @@ export function disable(): void {
 
 export function enable(thresh: T.RtcThresh, handler: RtcI.Handler): void {
     disable()
-    const secs = thresh >> 2
-    const hundredths = (thresh & 3) * 25
-    const hours = (secs / T.SECONDS_PER_HOUR) % T.HOURS_PER_DAY
-    const minutes = (secs / T.SECONDS_PER_MINUTE) % T.MINUTES_PER_HOUR
-    const seconds = secs % T.SECONDS_PER_MINUTE
-    $R.RTC.RTC_TIME_ALARM.$$ = (toBcd(hours) << 24) | (toBcd(minutes) << 16) |
-        (toBcd(seconds) << 8) | toBcd(hundredths)
-    $R.RTC.RTC_CALENDAR_ALARM.$$ = calendarAlarm(secs / T.SECONDS_PER_DAY)
+    const hours = (thresh >> 16) & 0x3f
+    const minutes = (thresh >> 9) & 0x7f
+    const seconds = (thresh >> 2) & 0x7f
+    const hundredths = toBcd((thresh & 3) * 25)
+    const day = (thresh >> 22) & 0x3f
+    const month = toBcd(thresh >> 28)
+    $R.RTC.RTC_TIME_ALARM.$$ = (hours << 24) | (minutes << 16) | (seconds << 8) | hundredths
+    $R.RTC.RTC_CALENDAR_ALARM.$$ = (day << 8) | (month << 3)
     while (($R.RTC.RTC_STATUS.$$ & VALID_ALARM) != VALID_ALARM) { }
     cur_handler = handler
     $R.RTC.RTC_ALARM_ENABLE.$$ = ALARM_FIELDS
@@ -66,7 +66,13 @@ export function enable(thresh: T.RtcThresh, handler: RtcI.Handler): void {
 }
 
 export function toThresh(qsecs: T.Secs30p2): T.RtcThresh {
-    return qsecs
+    const secs = qsecs >> 2
+    const hours = (secs / T.SECONDS_PER_HOUR) % T.HOURS_PER_DAY
+    const minutes = (secs / T.SECONDS_PER_MINUTE) % T.MINUTES_PER_HOUR
+    const seconds = secs % T.SECONDS_PER_MINUTE
+    // High to low: binary month (4), BCD day/hour/minute/second (6/6/7/7), quarter (2).
+    return calendarThresh(secs / T.SECONDS_PER_DAY) | (toBcd(hours) << 16) |
+        (toBcd(minutes) << 9) | (toBcd(seconds) << 2) | (qsecs & 3)
 }
 
 export function RTC_isr$$(): void {
@@ -76,7 +82,7 @@ export function RTC_isr$$(): void {
     if ((events & $R.RTC_EVENT_ALRM) && handler != $null) handler()
 }
 
-function calendarAlarm(days: u32): u32 {
+function calendarThresh(days: u32): u32 {
     let year = EPOCH_YEAR
     while (days >= daysBeforeYear(year + 1) - daysBeforeYear(year)) {
         days -= daysBeforeYear(year + 1) - daysBeforeYear(year)
@@ -87,7 +93,7 @@ function calendarAlarm(days: u32): u32 {
         days -= daysInMonth(year, month)
         month++
     }
-    return (toBcd(days + 1) << 8) | (toBcd(month) << 3)
+    return (month << 28) | (toBcd(days + 1) << 22)
 }
 
 function toBcd(value: u32): u32 {
