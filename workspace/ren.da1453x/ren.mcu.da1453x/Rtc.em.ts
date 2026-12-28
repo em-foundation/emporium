@@ -3,6 +3,7 @@ export const $U = $declare('MODULE', RtcI)
 
 import * as $R from '@ren.distro.da1453x/REGS.em'
 import * as IntrVec from '@em.arch.arm/IntrVec.em'
+import * as Mcu from '@ren.mcu.da1453x/Mcu.em'
 import * as RtcI from '@em.hal/RtcI.em'
 import * as T from '@em.utils/TimeTypes.em'
 
@@ -30,8 +31,9 @@ export function em$startup(): void {
     while (!($R.SYS.SYS_STAT.$h & $R.TIM_IS_UP)) { }
     const stop_clock = $R.RTC_TIME_DISABLE | $R.RTC_CAL_DISABLE
     $R.RTC.RTC_CONTROL.$$ |= stop_clock
-    // Divide the nominal 32 kHz low-power clock by 320 for 100 Hz.
-    $R.CLK.CLK_RTCDIV.$$ = $R.RTC_DIV_ENABLE | (320 << 10)
+    Mcu.selectRcxClock()
+    // Use a nominal 15 kHz RCX clock for 100 Hz RTC ticks until calibrated.
+    $R.CLK.CLK_RTCDIV.$$ = $R.RTC_DIV_ENABLE | (150 << 10)
     $R.RTC.RTC_HOUR_MODE.$$ &= ~$R.RTC_HMS
     $R.RTC.RTC_TIME.$$ = 0
     $R.RTC.RTC_CALENDAR.$$ = EPOCH_CALENDAR

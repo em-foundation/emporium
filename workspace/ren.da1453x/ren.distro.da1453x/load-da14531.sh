@@ -46,15 +46,41 @@ fi
 
 # Keep the board's debug and boot settings, then reset into BootROM.
 reset_ctrl=$(printf '0x%04X' "$(( (0x$ctrl & 0xFFFC) | 0x8000 ))")
-# J-Link's flash loader verifies as part of LoadFile.
-cat > .out/da14531-load.jlink <<EOF
+# Wake the Pro Kit flash while the core is halted, before J-Link probes it.
+{
+    cat <<'EOF'
 exec DisableAutoUpdateFW
 exec InhibitConnectRetries = 1
 connect
 halt
+w2 0x50000300 1
+w2 0x50003002 2
+w2 0x50003004 0x11
+w2 0x50003008 0x300
+w2 0x5000300e 0x300
+w2 0x50003006 0x300
+w2 0x5000030c 1
+w2 0x50003004 2
+EOF
+    # P0_0 is MOSI/reset, P0_1 is /CS, and P0_4 is SCK. Send 0xAB MSB first.
+    wake_bit=7
+    while [ "$wake_bit" -ge 0 ]; do
+        if [ "$(( (0xab >> wake_bit) & 1 ))" -eq 1 ]; then
+            printf '%s\n' 'w2 0x50003002 1'
+        else
+            printf '%s\n' 'w2 0x50003004 1'
+        fi
+        printf '%s\n' 'w2 0x50003002 0x10' 'w2 0x50003004 0x10'
+        wake_bit=$((wake_bit - 1))
+    done
+    # LoadFile verifies the flash before restarting into BootROM.
+    cat <<EOF
+w2 0x50003002 2
+sleep 1
 loadfile $flash_image 0x16000000 noreset
 w2 0x50000012 $reset_ctrl
 exit
 EOF
+} > .out/da14531-load.jlink
 
 run_jlink -USB "$serial" -CommandFile .out/da14531-load.jlink

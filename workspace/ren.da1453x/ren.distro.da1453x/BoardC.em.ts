@@ -8,6 +8,7 @@ import * as Common from '@em.mcu/Common.em'
 import * as Console from '@em.lang/Console.em'
 import * as ConsoleUart2 from '@ren.mcu.da1453x/ConsoleUart2.em'
 import * as Debug from '@em.lang/Debug.em'
+import * as ExtFlashDisabler from '@ren.mcu.da1453x/ExtFlashDisabler.em'
 import * as GpioT from '@ren.mcu.da1453x/GpioT.em'
 import * as Idle from '@ren.mcu.da1453x/Idle.em'
 import * as LedT from '@em.utils/LedT.em'
@@ -29,6 +30,8 @@ export const DbgB = $clone(GpioT)
 export const DbgC = $clone(GpioT)
 export const DbgD = $clone(GpioT)
 const FlashCsPin = $clone(GpioT)
+const FlashClkPin = $clone(GpioT)
+const FlashPicoPin = $clone(GpioT)
 export const SysLed = $clone(LedT)
 export const SysLedPin = $clone(GpioT)
 
@@ -38,6 +41,8 @@ const BRD_DEFAULTS = {
         appLed: <i16>-1,
         appOut: <i16>-1,
         extFlashCS: <i16>-1,
+        extFlashCLK: <i16>-1,
+        extFlashPICO: <i16>-1,
         sysDbgA: <i16>-1,
         sysDbgB: <i16>-1,
         sysDbgC: <i16>-1,
@@ -49,9 +54,9 @@ const BRD_DEFAULTS = {
 export function em$configure(): void {
     if ($isbare()) return
     const board = $board(BRD_DEFAULTS)
-    const { appLed, appOut, extFlashCS, sysDbgA, sysDbgB, sysDbgC, sysDbgD, sysLed } = board.pins
-    if ([appLed, appOut, extFlashCS, sysDbgA, sysDbgB, sysDbgC, sysDbgD, sysLed].some(pin => pin < 0 || pin > 11)) {
-        throw new Error('BoardC requires the LED, console, flash CS, and debug pins in port 0')
+    const { appLed, appOut, extFlashCS, extFlashCLK, extFlashPICO, sysDbgA, sysDbgB, sysDbgC, sysDbgD, sysLed } = board.pins
+    if ([appLed, appOut, extFlashCS, extFlashCLK, extFlashPICO, sysDbgA, sysDbgB, sysDbgC, sysDbgD, sysLed].some(pin => pin < 0 || pin > 11)) {
+        throw new Error('BoardC requires the LED, console, flash, and debug pins in port 0')
     }
     $using(BoardController)
     $using(Console)
@@ -84,7 +89,11 @@ export function em$configure(): void {
     Poller.OneShot.$$dlg = OneShot
     Common.Mcu.$$dlg = Mcu
     FlashCsPin.pin_num.$$val = extFlashCS
-    Mcu.FlashCsPin.$$dlg = FlashCsPin
+    FlashClkPin.pin_num.$$val = extFlashCLK
+    FlashPicoPin.pin_num.$$val = extFlashPICO
+    ExtFlashDisabler.ChipSelect.$$dlg = FlashCsPin
+    ExtFlashDisabler.CLK.$$dlg = FlashClkPin
+    ExtFlashDisabler.PICO.$$dlg = FlashPicoPin
     Common.ConsoleUart.$$dlg = ConsoleUart2
     ConsoleUart2.TxPin.$$dlg = AppOutPin
 }

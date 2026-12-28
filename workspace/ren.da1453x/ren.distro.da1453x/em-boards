@@ -4,6 +4,8 @@ DA14531_PRO_DK:
         appLed: 7
         appOut: 5
         extFlashCS: 1
+        extFlashCLK: 4
+        extFlashPICO: 0
         sysDbgA: 11
         sysDbgB: 4
         sysDbgC: 6

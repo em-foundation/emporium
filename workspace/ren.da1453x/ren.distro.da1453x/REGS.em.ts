@@ -13,6 +13,11 @@ export interface SYS_t {
     SYS_STAT: Pick<$Reg, '$h'>
     PMU_CTRL: Pick<$Reg, '$h'>
     POWER_AON_CTRL: Pick<$Reg, '$h'>
+    POWER_CTRL: Pick<$Reg, '$h'>
+    ANA_STATUS: Pick<$Reg, '$h'>
+    HWR_CTRL: Pick<$Reg, '$h'>
+    GP_DATA: Pick<$Reg, '$h'>
+    RAM_PWR_CTRL: Pick<$Reg, '$h'>
 }
 
 export const SYS = {} as SYS_t
@@ -38,6 +43,8 @@ export interface CLK_t {
     CLK_CTRL: Pick<$Reg, '$h'>
     CLK_PER: Pick<$Reg, '$h'>
     CLK_RTCDIV: Pick<$Reg, '$$'>
+    CLK_RC32M: Pick<$Reg, '$h'>
+    CLK_RCX: Pick<$Reg, '$h'>
 }
 
 export const CLK = {} as CLK_t
@@ -88,6 +95,12 @@ export const DIR_PULLDOWN = 0x200
 export const DIR_PULLUP = 0x100
 export const RC32K_HIGH_SPEED_FORCE = 0x10
 export const RC32K_LOW_SPEED_FORCE = 0x20
+export const LDO_LOW_CTRL_REG = 0x60
+export const BOOST_SELECTED = 0x100
+export const LDO_RET_TRIM = 0x3c00
+export const LDO_CORE_RET_ENABLE = 0x8
+export const DISABLE_HWR = 0x1
+export const RAM3_PWR_CTRL = 0x30
 export const TIM0_CTRL = 0x1
 export const TIM0_CLK_SEL = 0x2
 export const TIM0_CLK_DIV = 0x4
@@ -97,6 +110,13 @@ export const XTAL32M_DISABLE = 0x4
 export const XTAL32M_SETTLED = 0x80
 export const SYS_CLK_SEL = 0x3
 export const RUNNING_AT_XTAL32M = 0x80
+export const RC32M_DISABLE = 0x1
+export const RUNNING_AT_RC32M = 0x40
+export const LP_CLK_SEL = 0x18
+export const RCX_ENABLE = 0x1
+export const RCX_BIAS = 0xf00
+export const FORCE_RCX_VREF = 0x20
+export const FORCE_RCX_VDD = 0x40
 export const TIM_SLEEP = 0x2
 export const TIM_IS_UP = 0x8
 export const RTC_DIV_FRAC = 0x3ff
