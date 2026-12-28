@@ -5,6 +5,7 @@ import * as $R from '@ren.distro.da1453x/REGS.em'
 import * as EdgeI from '@em.hal/EdgeI.em'
 import * as GpioI from '@em.hal/GpioI.em'
 import * as Aux from '@ren.mcu.da1453x/EdgeAux.em'
+import * as Idle from '@ren.mcu.da1453x/Idle.em'
 
 export namespace em$template {
     export const $U = $declare('MODULE', EdgeI)
@@ -15,6 +16,7 @@ export namespace em$template {
     export namespace em$meta {
         export function setDetectHandler(handler: EdgeI.Handler) {
             Aux.em$meta.setHandler(channel.$$val, handler)
+            Idle.em$meta.addSleepLeave($cb(restorePin))
         }
     }
 
@@ -22,6 +24,7 @@ export namespace em$template {
     const irq_enable = channel == 0 ? $R.WKUP_ENABLE_IRQ : $R.WKUP2_ENABLE_IRQ
     const irq_status = channel == 0 ? $R.WKUP_IRQ_STATUS : $R.WKUP2_IRQ_STATUS
     const counter_reset = channel == 0 ? $R.WKUP_CNTR_RST : $R.WKUP2_CNTR_RST
+    var pullup_enabled: bool_t
 
     export function clearDetect(): void {
         $R.WKUP.WKUP_IRQ_STATUS.$h = irq_status | counter_reset
@@ -47,8 +50,13 @@ export namespace em$template {
 
     export function init(pullup: bool_t): void {
         $R.CLK.CLK_PER.$h |= $R.WAKEUPCT_ENABLE
+        pullup_enabled = pullup
+        restorePin()
+    }
+
+    function restorePin(): void {
         Pin.makeInput()
-        Pin.setInternalPullup(pullup)
+        Pin.setInternalPullup(pullup_enabled)
     }
 
     export function setDetectFalling(): void {

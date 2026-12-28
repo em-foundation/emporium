@@ -32,7 +32,7 @@ export function startup(): void {
     $R.SYS.RAM_PWR_CTRL.$h = ($R.SYS.RAM_PWR_CTRL.$h & ~$R.RAM3_PWR_CTRL) | (1 << 4)
     // Boot ROM hands off on the RC oscillator. Use the crystal for UART timing.
     selectCrystalClock()
-    // Timer0 uses the RC oscillator in its 32 kHz mode.
+    // Set the RC32K oscillator to 32 kHz. Timer0 follows the selected low-power clock.
     const power_aon = $R.SYS.POWER_AON_CTRL.$h
     $R.SYS.POWER_AON_CTRL.$h = (power_aon & ~$R.RC32K_HIGH_SPEED_FORCE) | $R.RC32K_LOW_SPEED_FORCE
     // Boot ROM has loaded SRAM. Power down flash before DbgB takes over SCK.
