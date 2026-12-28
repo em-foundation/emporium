@@ -1,13 +1,14 @@
 DA14531_PRO_DK:
     activeLowLeds: false
     pins:
+        appBut: 11
         appLed: 7
         appOut: 5
         extFlashCS: 1
         extFlashCLK: 4
         extFlashPICO: 0
-        sysDbgA: 11
+        sysDbgA: 6
         sysDbgB: 4
-        sysDbgC: 6
+        sysDbgC: 3
         sysDbgD: 8
         sysLed: 9
