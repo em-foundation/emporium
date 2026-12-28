@@ -4,10 +4,12 @@ export const $U = $declare('COMPOSITE')
 import * as AlarmMgr from '@em.utils/AlarmMgr.em'
 import * as BoardController from '@em.utils/BoardController.em'
 import * as BusyWait from '@em.utils/BusyWait.em'
+import * as ButtonT from '@em.utils/ButtonT.em'
 import * as Common from '@em.mcu/Common.em'
 import * as Console from '@em.lang/Console.em'
 import * as ConsoleUart2 from '@ren.mcu.da1453x/ConsoleUart2.em'
 import * as Debug from '@em.lang/Debug.em'
+import * as EdgeT from '@ren.mcu.da1453x/EdgeT.em'
 import * as ExtFlashDisabler from '@ren.mcu.da1453x/ExtFlashDisabler.em'
 import * as GpioT from '@ren.mcu.da1453x/GpioT.em'
 import * as Idle from '@ren.mcu.da1453x/Idle.em'
@@ -22,6 +24,9 @@ import * as UsCounter from '@em.arch.arm/UsCounterSystick.em'
 
 export { OneShot }
 
+export const AppBut = $clone(ButtonT)
+export const AppButEdge = $clone(EdgeT)
+export const AppButPin = $clone(GpioT)
 export const AppLed = $clone(LedT)
 export const AppLedPin = $clone(GpioT)
 export const AppOutPin = $clone(GpioT)
@@ -38,6 +43,7 @@ export const SysLedPin = $clone(GpioT)
 const BRD_DEFAULTS = {
     activeLowLeds: false,
     pins: {
+        appBut: <i16>-1,
         appLed: <i16>-1,
         appOut: <i16>-1,
         extFlashCS: <i16>-1,
@@ -54,12 +60,16 @@ const BRD_DEFAULTS = {
 export function em$configure(): void {
     if ($isbare()) return
     const board = $board(BRD_DEFAULTS)
-    const { appLed, appOut, extFlashCS, extFlashCLK, extFlashPICO, sysDbgA, sysDbgB, sysDbgC, sysDbgD, sysLed } = board.pins
-    if ([appLed, appOut, extFlashCS, extFlashCLK, extFlashPICO, sysDbgA, sysDbgB, sysDbgC, sysDbgD, sysLed].some(pin => pin < 0 || pin > 11)) {
-        throw new Error('BoardC requires the LED, console, flash, and debug pins in port 0')
+    const { appBut, appLed, appOut, extFlashCS, extFlashCLK, extFlashPICO, sysDbgA, sysDbgB, sysDbgC, sysDbgD, sysLed } = board.pins
+    if ([appBut, appLed, appOut, extFlashCS, extFlashCLK, extFlashPICO, sysDbgA, sysDbgB, sysDbgC, sysDbgD, sysLed].some(pin => pin < 0 || pin > 11)) {
+        throw new Error('BoardC requires the button, LED, console, flash, and debug pins in port 0')
     }
     $using(BoardController)
     $using(Console)
+    AppBut.Edge.$$dlg = AppButEdge
+    AppButEdge.Pin.$$dlg = AppButPin
+    AppButEdge.pin_num.$$val = AppButPin.pin_num.$$val = appBut
+    AppButEdge.channel.$$val = 0
     AppLed.Pin.$$dlg = AppLedPin
     AppLed.active_low.$$val = board.activeLowLeds
     AppLedPin.pin_num.$$val = appLed

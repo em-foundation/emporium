@@ -39,6 +39,12 @@ export interface PAD_t {
 
 export const PAD = {} as PAD_t
 
+export interface QDEC_t {
+    QDEC_CTRL: Pick<$Reg, '$h'>
+}
+
+export const QDEC = {} as QDEC_t
+
 export interface CLK_t {
     CLK_CTRL: Pick<$Reg, '$h'>
     CLK_PER: Pick<$Reg, '$h'>
@@ -83,6 +89,18 @@ export interface UART2_t {
 }
 
 export const UART2 = {} as UART2_t
+
+export interface WKUP_t {
+    WKUP_CTRL: Pick<$Reg, '$h'>
+    WKUP_COMPARE: Pick<$Reg, '$h'>
+    WKUP_IRQ_STATUS: Pick<$Reg, '$h'>
+    WKUP_SELECT_GPIO: Pick<$Reg, '$h'>
+    WKUP2_SELECT_GPIO: Pick<$Reg, '$h'>
+    WKUP_POL_GPIO: Pick<$Reg, '$h'>
+    WKUP2_POL_GPIO: Pick<$Reg, '$h'>
+}
+
+export const WKUP = {} as WKUP_t
 
 export const FRZ_WDOG = 0x8
 export const FUNC_GPIO = 0x0
@@ -161,3 +179,12 @@ export const UART_DLAB = 0x80
 export const UART_TEMT = 0x40
 export const UART_THRE = 0x20
 export const FUNC_UART2_TX = 0x4
+export const WKUP_ENABLE_IRQ = 0x80
+export const WKUP2_ENABLE_IRQ = 0x100
+export const WKUP_IRQ_STATUS = 0x1
+export const WKUP2_IRQ_STATUS = 0x2
+export const WKUP_CNTR_RST = 0x4
+export const WKUP2_CNTR_RST = 0x8
+export const WAKEUPCT_ENABLE = 0x10
+export const QDEC_IRQ_ENABLE = 0x1
+export const QDEC_IRQ_STATUS = 0x4

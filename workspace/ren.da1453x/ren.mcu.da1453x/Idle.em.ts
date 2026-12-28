@@ -34,7 +34,8 @@ export function exec(): void {
     if (cur_level > 0) {
         doPause()
     } else {
-        doSleep()
+        // Use light pause while bringing up GPIO wake-up.
+        doPause()
     }
 }
 

@@ -6,6 +6,7 @@ import * as $R from '@ren.distro.da1453x/REGS.em'
 import * as GlobalInterrupts from '@em.arch.arm/GlobalInterrupts.em'
 import * as Idle from '@ren.mcu.da1453x/Idle.em'
 import * as IntrVec from '@em.arch.arm/IntrVec.em'
+import * as Mcu from '@ren.mcu.da1453x/Mcu.em'
 import * as OneShotI from '@em.hal/OneShotI.em'
 
 export namespace em$meta {
@@ -37,8 +38,10 @@ export function enable(msecs: u32, handler: OneShotI.Handler, arg: arg_t): void 
 
 export function uenable(usecs: u32, handler: OneShotI.Handler, arg: arg_t): void {
     if (usecs > MAX_USECS) fail()
-    // Round up at nominal 32 kHz. Use at least two ticks so the loaded ON counter is nonzero.
-    const ticks = (usecs * 4 + 124) / 125
+    const using_rcx = ($R.CLK.CLK_CTRL.$h & $R.LP_CLK_SEL) == Mcu.LP_CLK_RCX
+    const ticks_per_msec = using_rcx ? 15 : 32
+    // Round up at the nominal clock rate. Keep the loaded ON counter nonzero.
+    const ticks = (usecs * ticks_per_msec + 999) / 1000
     const key = GlobalInterrupts.disable()
     disable()
     cur_fxn = handler
