@@ -6,6 +6,7 @@ import * as IntrVec from '@em.arch.arm/IntrVec.em'
 import * as Debug from '@em.lang/Debug.em'
 import * as ExtFlashDisabler from '@ren.mcu.da1453x/ExtFlashDisabler.em'
 import * as Mcu from '@ren.mcu.da1453x/Mcu.em'
+import * as RcxClock from '@ren.mcu.da1453x/RcxClock.em'
 import * as $R from '@ren.distro.da1453x/REGS.em'
 
 const sleep_enter_tab = $table<IdleI.SleepCB>()
@@ -72,7 +73,7 @@ function doSleep(): void {
     $R.CLK.CLK_RC32M.$h &= ~$R.RC32M_DISABLE
     $R.CLK.CLK_CTRL.$h = ($R.CLK.CLK_CTRL.$h & ~$R.SYS_CLK_SEL) | 1
     while (!($R.CLK.CLK_CTRL.$h & $R.RUNNING_AT_RC32M)) { }
-    const using_rcx = ($R.CLK.CLK_CTRL.$h & $R.LP_CLK_SEL) == Mcu.LP_CLK_RCX
+    const using_rcx = RcxClock.isSelected()
     if (using_rcx) $R.SYS.GP_DATA.$h = ($R.SYS.GP_DATA.$h & ~$R.FORCE_RCX_VREF) | $R.FORCE_RCX_VDD
     e$`SCB->SCR |= SCB_SCR_SLEEPDEEP_Msk`
     e$`__DSB()`

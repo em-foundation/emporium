@@ -51,6 +51,10 @@ export interface CLK_t {
     CLK_RTCDIV: Pick<$Reg, '$$'>
     CLK_RC32M: Pick<$Reg, '$h'>
     CLK_RCX: Pick<$Reg, '$h'>
+    CLK_REF_SEL: Pick<$Reg, '$h'>
+    CLK_REF_CNT: Pick<$Reg, '$h'>
+    CLK_REF_VAL_L: Pick<$Reg, '$h'>
+    CLK_REF_VAL_H: Pick<$Reg, '$h'>
 }
 
 export const CLK = {} as CLK_t
@@ -135,6 +139,8 @@ export const RCX_ENABLE = 0x1
 export const RCX_BIAS = 0xf00
 export const FORCE_RCX_VREF = 0x20
 export const FORCE_RCX_VDD = 0x40
+export const REF_CLK_SEL = 0x3
+export const REF_CAL_START = 0x4
 export const TIM_SLEEP = 0x2
 export const TIM_IS_UP = 0x8
 export const RTC_DIV_FRAC = 0x3ff
