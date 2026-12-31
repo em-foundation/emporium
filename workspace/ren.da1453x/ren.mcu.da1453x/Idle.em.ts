@@ -12,7 +12,13 @@ import * as $R from '@ren.distro.da1453x/REGS.em'
 const sleep_enter_tab = $table<IdleI.SleepCB>()
 const sleep_leave_tab = $table<IdleI.SleepCB>()
 
+const min_level = $config<IdleI.SleepLevel>(0)
+
 export namespace em$meta {
+    export function em$construct() {
+        min_level.$$val = $property('em.hal/IdleI.minLevel', 0)
+    }
+
     export function addSleepEnter(cb: IdleI.SleepCB): void {
         sleep_enter_tab.$$add(cb)
     }
@@ -24,7 +30,7 @@ export namespace em$meta {
 
 //>> ---- em$targ ---- <<//
 
-var cur_level: IdleI.SleepLevel = 0
+var cur_level: IdleI.SleepLevel = min_level
 
 export function em$startup(): void {
     $R.SYS.SET_FREEZE.$h = $R.FRZ_WDOG
@@ -44,7 +50,7 @@ export function getLevel(): IdleI.SleepLevel {
 }
 
 export function setLevel(level: IdleI.SleepLevel): void {
-    cur_level = level
+    cur_level = min_level > 0 && min_level > level ? min_level : level
 }
 
 export function wakeup(): void { }
