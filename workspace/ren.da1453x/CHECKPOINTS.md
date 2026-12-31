@@ -211,4 +211,17 @@ An untriggered 24 MS/s Logic 2 capture decoded `00 00`, thirteen `03` bytes, `he
 
 </details>
 
+<details style="margin: 0.65em 0;">
+<summary style="font-size: 1.17em; padding: 0.25em 0;"><strong>2.3 — BlinkerP: GPIO and BusyWait</strong></summary>
+
+**Passed with accepted timing deviation** · `2026-12-31T11:02:56-08:00`
+
+Stock `Ex02_BlinkerP` built for `ren.da1453x://DA14531_PRO_DK` with `ren.da1453x://default`. The normal SPI loader verified programming. Text 1,852 B, const/data 0 B, BSS 20 B, binary 2,028 B, image signature `2110cf50`.
+
+Untriggered Logic 2 capture at 24 MS/s showed D6/AppLed assert, toggle ten times, and turn off 0.50 µs after the final toggle. The ten wait intervals averaged 562.621 ms against 500 ms nominal (+12.5%). Bob accepted the deviation at BusyWait scalar 2. D0 showed standard startup and final `04`, and D7 stayed high at halt. Used the reusable `.debug/digital.csv` export.
+
+**Files** · No source changes. Used stock [BlinkerP](../em.prog/em.examples.basic/Ex02_BlinkerP.em.ts), [BoardC](ren.distro.da1453x/BoardC.em.ts), and [BusyWait](../em.core/em.utils/BusyWait.em.ts).
+
+</details>
+
 </details>
