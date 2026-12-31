@@ -149,4 +149,19 @@ The operator loaded `GpioRegG` through EM•Builder and confirmed D5 stayed on. 
 
 </details>
 
+<details style="margin: 0.65em 0;">
+<summary style="font-size: 1.17em; padding: 0.25em 0;"><strong>1.6 — Bare-metal UART execution</strong></summary>
+
+**Passed** · `2026-12-30T20:08:41-08:00`
+
+`UartRegG` built with `<bare-metal>` and `ren.da1453x://default`. J-Link programmed and verified the image in SPI flash. USB serial monitor displayed `OK` followed by a newline after reset at nominal 115200 baud, 8N1. Exact CR/LF bytes and bit timing were not measured.
+
+After initial silence, the operator restored the motherboard RxTx shunt at J1 pins 19–20 to its default position. The successful run used the default jumpers.
+
+Text 300 B, const/data/BSS 0 B, binary 476 B, image signature `708cae37`.
+
+**Files** · No source changes. The build used [UartRegG.em.ts](ren.gists.da1453x/UartRegG.em.ts) and the existing [REGS facade](ren.distro.da1453x/REGS.em.ts). It regenerated the Gist C++ and SPI image.
+
+</details>
+
 </details>
