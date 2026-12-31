@@ -179,3 +179,23 @@ No source files added or changed. Both captures were exported to CSV and inspect
 </details>
 
 </details>
+
+<details style="margin: 1em 0;">
+<summary style="font-size: 1.45em; padding: 0.25em 0;"><strong>Stage 2 — Basic services</strong></summary>
+
+<details style="margin: 0.65em 0;">
+<summary style="font-size: 1.17em; padding: 0.25em 0;"><strong>2.1 — First portable program: EmptyP</strong></summary>
+
+**Passed** · `2026-12-31T10:36:24-08:00`
+
+Stock `Ex00_EmptyP` built for `ren.da1453x://DA14531_PRO_DK`. The CLI selected `ren.da1453x://default` automatically. The normal generated loader programmed and verified SPI flash.
+
+Text 1,796 B, const/data 0 B, BSS 20 B, binary 1,972 B, image signature `09be2a2a`.
+
+An untriggered 24 MS/s Saleae capture showed two D7/SysLed startup winks, then D0/AppOut sent `00 00`, thirteen `03` bytes, and final `04`. SysLed went high at halt and stayed high through capture end. Raw capture was inspected at the reusable `.debug/digital.csv` path.
+
+**Files** · No source changes. Used the existing [board definition](ren.distro.da1453x/em-boards), [BoardC](ren.distro.da1453x/BoardC.em.ts), Renesas MCU providers, shared [BoardController](../em.core/em.utils/BoardController.em.ts), and stock [EmptyP](../em.prog/em.examples.basic/Ex00_EmptyP.em.ts).
+
+</details>
+
+</details>
