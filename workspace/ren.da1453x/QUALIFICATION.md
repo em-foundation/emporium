@@ -136,4 +136,17 @@ The operator also completed EM•Builder Build + Load for `GpioNatG` using `<bar
 
 </details>
 
+<details style="margin: 0.65em 0;">
+<summary style="font-size: 1.17em; padding: 0.25em 0;"><strong>1.5 — Register facade and equivalent GPIO execution</strong></summary>
+
+**Passed** · `2026-12-30T20:00:28-08:00`
+
+Fresh `GpioNatG` and `GpioRegG` builds used `<bare-metal>` and `ren.da1453x://default` (LLVM -Oz). Generated C++ showed equivalent 16-bit register operations. The 360 B binaries matched byte for byte. Both reported text 184 B, const/data/BSS 0 B, and image signature `153baab2`.
+
+The operator loaded `GpioRegG` through EM•Builder and confirmed D5 stayed on. Build + Load completed at `2026-12-31T03:57:15.244Z` with the same reported signature.
+
+**Files** · No source changes. Inputs included [GpioNatG.em.ts](ren.gists.da1453x/GpioNatG.em.ts), [GpioRegG.em.ts](ren.gists.da1453x/GpioRegG.em.ts), the existing [REGS facade](ren.distro.da1453x/REGS.em.ts), and [setup-sram-llvm.ini](setup-sram-llvm.ini). The facade generator [genregs.ts](ren.distro.da1453x/genregs.ts) was present. The builds regenerated the Gist C++ and binary outputs.
+
+</details>
+
 </details>
