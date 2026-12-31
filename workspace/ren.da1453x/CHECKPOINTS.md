@@ -312,3 +312,60 @@ Generated main.cpp bound both Poller and the application OneShot to the same Ren
 </details>
 
 </details>
+
+<details style="margin: 1em 0;">
+<summary style="font-size: 1.45em; padding: 0.25em 0;"><strong>Stage 4 — RTC, alarms, and tickers</strong></summary>
+
+<details style="margin: 0.65em 0;">
+<summary style="font-size: 1.17em; padding: 0.25em 0;"><strong>4.1 — UptimeP: Portable timekeeping</strong></summary>
+
+**Passed** · `2026-12-31T15:29:21-08:00`
+
+Stock `Ex14_UptimeP` built for `ren.da1453x://DA14531_PRO_DK` with `ren.da1453x://default`. No Idle override was applied. The program used BusyWait and did not exercise sleep or the RTC alarm. The normal SPI loader verified the image. Text 2,696 B, const 52 B, data 0 B, BSS 20 B, binary 2,924 B, image signature `fa131bbb`.
+
+A 24 MS/s DbgA-triggered Logic 2 capture decoded five increasing D0 timestamps: `0T00:00:01.909`, `0T00:00:02.479`, `0T00:00:03.039`, `0T00:00:03.599`, and `0T00:00:04.159`. The RTC reads advanced by 570, 560, 560, and 560 ms at 10 ms RTC resolution. Corresponding DbgD bracket intervals were 563.894, 564.015, 563.901, and 563.903 ms. First-to-last elapsed time was 2,250 ms by RTC and 2,255.713 ms by Saleae (−5.713 ms, −0.253% over this capture, including RTC quantization). DbgD read brackets were 25.500–25.541 µs, including instrumentation. UART ended with `04`, and SysLed held high at halt.
+
+**Files** · No source changes for this run. Used stock [UptimeP](../em.prog/em.examples.basic/Ex14_UptimeP.em.ts), the shared UptimerRtc binding, and the existing [RTC provider](ren.mcu.da1453x/Rtc.em.ts). Inspected the reusable `.debug/digital.csv` export.
+
+</details>
+
+<details style="margin: 0.65em 0;">
+<summary style="font-size: 1.17em; padding: 0.25em 0;"><strong>4.2 — Alarm1P: RTC alarm interrupts</strong></summary>
+
+**Passed** · `2026-12-31T15:31:56-08:00`
+
+Stock `Ex11_Alarm1P` built for `ren.da1453x://DA14531_PRO_DK` with `ren.da1453x://default` and `-D em.hal/IdleI.minLevel=1`. Generated code resolved the minimum to 1. The DbgB two-pulse shallow-idle markers and wake edges verified the effective mode. The loader verified the SPI image. Text 3,704 B, const 32 B, data 32 B, BSS 32 B, binary 3,944 B, image signature `fe8e67b5`.
+
+At 24 MS/s, the DbgA-triggered capture showed five AppLed winks of 100.210–100.213 ms. The five RTC shallow-idle intervals measured 541.008, 1,904.291, 651.403, 1,904.277, and 651.402 ms against alternating requests of 750 and 2,000 ms. Relative deadlines use the RTC time rounded down to a quarter-second before adding the requested delay. Each RTC wake preceded a DbgC fiber marker by about 20.4 µs. The initial fiber ran immediately, and the last wake dispatched the halt. UART sent final `04` and SysLed held high.
+
+**Files** · Used stock [Alarm1P](../em.prog/em.examples.basic/Ex11_Alarm1P.em.ts), [AlarmMgr](../em.core/em.utils/AlarmMgr.em.ts), and the DA14531 [RTC](ren.mcu.da1453x/Rtc.em.ts) and [Idle](ren.mcu.da1453x/Idle.em.ts) providers. The Idle minimum was the previously verified source change. No additional source edits were needed. Used the reusable `.debug/digital.csv` export.
+
+</details>
+
+<details style="margin: 0.65em 0;">
+<summary style="font-size: 1.17em; padding: 0.25em 0;"><strong>4.3 — Alarm2P: Aligned alarms</strong></summary>
+
+**Passed** · `2026-12-31T15:33:35-08:00`
+
+Stock `Ex12_Alarm2P` built for `ren.da1453x://DA14531_PRO_DK` with `ren.da1453x://default` and `-D em.hal/IdleI.minLevel=1`. Generated code resolved the minimum to 1, and DbgB showed the shallow-idle pattern. Normal SPI load completed. Text 3,708 B, const 32 B, data 32 B, BSS 32 B, binary 3,948 B, image signature `b8a19291`.
+
+A 24 MS/s DbgA-triggered capture showed five AppLed winks of 5.139, 100.215, 5.131, 100.215, and 5.131 ms. Short winks matched the hardware-assisted 5.129–5.155 ms range in 3.3. The first fiber dispatch preceded the first aligned wake by 142.771 ms. Subsequent DbgC intervals were 1,503.512, 1,503.502, 1,503.526, and 1,493.554 ms, including the final dispatch to halt. The differing wink widths did not accumulate in the wake cadence. D0 sent final `04`, and SysLed held high at halt.
+
+**Files** · No source changes. Used stock [Alarm2P](../em.prog/em.examples.basic/Ex12_Alarm2P.em.ts) with the existing RTC, OneShot, and Idle providers. Inspected the reusable `.debug/digital.csv` export.
+
+</details>
+
+<details style="margin: 0.65em 0;">
+<summary style="font-size: 1.17em; padding: 0.25em 0;"><strong>4.4 — TickerP: Concurrent periodic timers</strong></summary>
+
+**Passed** · `2026-12-31T15:35:17-08:00`
+
+Stock `Ex13_TickerP` built for `ren.da1453x://DA14531_PRO_DK` with `ren.da1453x://default` and `-D em.hal/IdleI.minLevel=1`. Generated code resolved the minimum to 1, and DbgB showed shallow-idle entry and wake. The normal SPI load completed. Text 3,816 B, const 32 B, data 88 B, BSS 32 B, binary 4,112 B, image signature `9d7df350`.
+
+A 24 MS/s DbgA-triggered capture showed five DbgC/AppLed winks and seven DbgD/SysLed ticker winks, excluding startup and final halt activity. The nominal 1.5 s AppLed intervals were 1,495.821, 1,493.026, 1,500.686, and 1,503.484 ms. The nominal 1 s SysLed dispatch intervals were 1,095.662, 895.047, 996.042, 1,102.625, 902.022, and 1,002.321 ms. At the two shared deadlines before halt, AppLed ran first and delayed SysLed dispatch by 100.302 and 100.305 ms, consistent with the AppLed wink. The following SysLed interval shortened as the schedule returned to its grid. The sixth AppLed callback halted before its marker or wink and before the coincident SysLed callback. D0 sent final `04` and SysLed held high.
+
+**Files** · No source changes. Used stock [TickerP](../em.prog/em.examples.basic/Ex13_TickerP.em.ts), shared [TickerMgr](../em.core/em.utils/TickerMgr.em.ts), and the existing RTC, OneShot, and Idle providers. Inspected the reusable `.debug/digital.csv` export.
+
+</details>
+
+</details>
