@@ -2,7 +2,7 @@
 
 This guide defines the ordered checkpoints for AI-assisted development and qualification of an EM•porium distro. Each checkpoint establishes a meaningful engineering result and identifies the minimum work needed to reach it. [EM•Tours](tours/) and [EMS-LAG](EMS-LAG.md) provide the supporting procedural and architectural knowledge.
 
-This is a living, version-controlled guide. Its current scope covers Stages 0–4; later stages and refinements will be added as the methodology is exercised. Improve checkpoint guidance as new distro experience reveals useful implementation steps, diagnostic techniques, or pitfalls, even when no additional checkpoint is needed.
+This is a living, version-controlled guide. Its current scope covers Stages 0–5; later stages and refinements will be added as the methodology is exercised. Improve checkpoint guidance as new distro experience reveals useful implementation steps, diagnostic techniques, or pitfalls, even when no additional checkpoint is needed.
 
 ## Working through the checkpoints
 
@@ -261,7 +261,7 @@ No additional GPIO assignments or debug services are required.
 <details style="margin: 0.65em 0;">
 <summary style="font-size: 1.17em; padding: 0.25em 0;"><strong>2.5 — FiberP: Cooperative scheduling</strong></summary>
 
-- Establish the minimal Idle infrastructure and DbgB binding.
+- Establish the minimal Idle infrastructure and DbgB binding. Follow the `IdleI` pattern in Tour 103/06–07: provide level get/set operations, the numeric `em.hal/IdleI.minLevel` property (default zero), and `exec()` dispatch to `doPause()` or `doSleep()` according to the effective level. Initially guard unimplemented paths with `fail()` rather than silently pretending sleep is supported. Implement shallow pause in Stage 3 and deep sleep in Stage 5; the skeleton does not require either operation to work in FiberP.
 - Build, load, and execute stock `Ex04_FiberP`.
 - Verify ten AppLed loop toggles, fiber execution markers, reposting behavior, and normal termination, using the established triggered capture.
 - Record timing and program sizes.
@@ -332,7 +332,7 @@ Follow Tour 103/07, separating functional RTC timekeeping and wakeup from deep-s
 
 Continue on the same board and default setup, using the established Logic 2 startup trigger and actual build-size and timing evidence. At this stage the RTC alarm must wake a shallow-idle CPU reliably; deep-sleep entry/leave callbacks, retention, peripheral restoration, and energy optimization belong to Stage 5.
 
-For an existing distro with a deep-sleep implementation, establish support in its Idle provider for the portable interface-scoped property `em.hal/IdleI.minLevel`. Consume it through the existing numeric `$property` mechanism during meta execution. Use zero as the default, and enforce a floor on the effective sleep level when selecting the idle mode, preserving the requested level and existing get/set and save/restore semantics. On distros where level 0 selects deeper sleep and positive levels select shallow pause, use `-D em.hal/IdleI.minLevel=1` for 4.2–4.4. A provider may support a different range or additional levels; document its mapping and use an appropriate valid floor. Verify that no override (or zero) preserves normal behavior. Record the override and its effect on the actual execution and sizes; do not claim deep-sleep qualification from these runs. For a fresh distro, shallow idle may already be the only implemented mode; introduce the property as the Idle implementation evolves. No need to retrofit unrelated distros ahead of their own qualification.
+For an existing distro with a deep-sleep implementation, establish support in its Idle provider for the portable interface-scoped property `em.hal/IdleI.minLevel`. Consume it through the existing numeric `$property` mechanism during meta execution. Use zero as the default, and enforce a floor on the effective sleep level when selecting the idle mode. Preserve the get/set and save/restore contract; a provider may clamp the stored level itself, in which case getLevel reports that effective level. On distros where level 0 selects deeper sleep and positive levels select shallow pause, use `-D em.hal/IdleI.minLevel=1` for 4.2–4.4. A provider may support a different range or additional levels; document its mapping and use an appropriate valid floor. Verify that no override (or zero) preserves normal behavior. Record the override and its effect on the actual execution and sizes; do not claim deep-sleep qualification from these runs. For a fresh distro, use the Idle skeleton established in 2.5, with `doPause()` implemented in Stage 3 and `doSleep()` still guarded by `fail()` until Stage 5. The floor ensures the Stage 4 tests do not enter the unimplemented path. A floor is a behavioral override; it need not remove mature deep-sleep code from the generated image, so retrospective sizes are not developmental milestone sizes. No need to retrofit unrelated distros ahead of their own qualification.
 
 <details style="margin: 0.65em 0;">
 <summary style="font-size: 1.17em; padding: 0.25em 0;"><strong>4.1 — UptimeP: Portable timekeeping</strong></summary>
@@ -389,6 +389,86 @@ For an existing distro with a deep-sleep implementation, establish support in it
 **Expected result:** concurrent periodic timers are correctly multiplexed onto the RTC alarm service, with both tickers maintaining their intended schedules and normal termination.
 
 **Encouraged human exercise:** identify both ticker periods on the same capture, including a coincident deadline.
+
+</details>
+
+</details>
+
+<details style="margin: 1em 0;">
+<summary style="font-size: 1.45em; padding: 0.25em 0;"><strong>Stage 5 — Deep-sleep operation</strong></summary>
+
+Continue from Tour 103/07 and the shallow-idle RTC milestone in Stage 4. Restore the ordinary default configuration by omitting the `em.hal/IdleI.minLevel` override (or setting its default zero). Keep shallow pause available for short OneShot waits, but implement and verify the deeper mode selected by level zero where supported. Establish functional behavior on Logic 2 before interpreting power measurements. Deep-sleep implementations differ substantially across MCUs; document the selected mode, wake sources, retained state, and resume/reset contract. If the target lacks the required capability, document the limitation and qualification disposition rather than claiming a deeper state.
+
+<details style="margin: 0.65em 0;">
+<summary style="font-size: 1.17em; padding: 0.25em 0;"><strong>5.1 — Alarm1P: First deep-sleep wakeup</strong></summary>
+
+- Complete `Idle.doSleep()` following Tour 103/07. Establish sleep-entry and sleep-leave callbacks at meta time, and the MCU-specific sleep entry and restoration sequence.
+- Handle necessary peripheral shutdown and restart (including console flush/restoration and shared LedT callbacks), debug pin state, clock selection and restoration, pad state, and memory retention. Respect the hardware wake and interrupt-ordering requirements so the application-visible state is ready when callbacks run.
+- Build, load, and execute stock `Ex11_Alarm1P` without the shallow-idle override. Inspect generated code and use Logic 2 to verify the intended sleep/wake path, five RTC wakeups, five driven nominal 100 ms LED winks, correct application progress, and normal UART EOT and halt. Observe long enough after halt to detect an immediate unexpected reset or diagnostic.
+- Account for high-impedance/floating LED or debug pins during deep sleep; distinguish driven winks from incidental transitions. Confirm the full startup signature rather than treating every trigger during loading as the new image's boot.
+- Record sizes, measured timing against the Stage 4 baseline, selected power mode, retention assumptions, and meaningful diagnostics or fixes. A functional trace alone does not establish a low sleep current.
+
+**Expected result:** repeated RTC wakeups resume the intended application flow with correctly restored peripheral and retained state, and the program terminates normally. No unplanned restart or fault in the observed window.
+
+**Encouraged human exercise:** follow the sleep-enter and sleep-leave sequence, and compare the resulting waveform with the earlier shallow-idle run.
+
+</details>
+
+<details style="margin: 0.65em 0;">
+<summary style="font-size: 1.17em; padding: 0.25em 0;"><strong>5.2 — Alarm2P: Combined sleep and pause</strong></summary>
+
+- Build, load, and execute stock `Ex12_Alarm2P` with default idle behavior.
+- Verify the short OneShot-based pause and deeper RTC wait paths in the same application. Check the five alternating nominal 5 ms and 100 ms driven AppLed winks, aligned 1.5 s RTC cadence after the initial alignment, and normal termination.
+- Inspect DbgB and callback activity for correct sleep-level transitions and restoration, and verify that the timing providers still use the intended clocks after wakeup. Compare actual pulse widths and intervals with 4.3.
+- Record sizes, measured timing, mode evidence, and deviations or fixes.
+
+**Expected result:** shallow pause and deeper sleep coexist correctly; both timing providers and the application remain functional across repeated mode transitions.
+
+**Encouraged human exercise:** identify the two idle modes in the capture and compare short versus long timing intervals.
+
+</details>
+
+<details style="margin: 0.65em 0;">
+<summary style="font-size: 1.17em; padding: 0.25em 0;"><strong>5.3 — TickerP: Concurrent tickers during deep sleep</strong></summary>
+
+- Build, load, and execute stock `Ex13_TickerP` with default idle behavior.
+- Verify the independent nominal 1.5 s AppLed and 1 s SysLed tickers across repeated sleep/wake cycles. Inspect callback order at coincident deadlines, return to the aligned grid following serialized callbacks, and termination as in 4.4.
+- Distinguish driven winks from sleep-related pin transitions, and check that timer state and application progress are retained.
+- Record timing, sizes, and the evidence for successful deep-sleep operation.
+
+**Expected result:** both tickers maintain their schedules across repeated deep-sleep cycles and the application terminates normally, without unexpected callbacks, state loss, or restarts.
+
+**Encouraged human exercise:** compare coincident-deadline behavior with the shallow-idle capture from 4.4.
+
+</details>
+
+<details style="margin: 0.65em 0;">
+<summary style="font-size: 1.17em; padding: 0.25em 0;"><strong>5.4 — DeepSleepP: Sustained sleep and recovery</strong></summary>
+
+- Build, load, and execute stock `Ex15_DeepSleepP` with default idle behavior. It announces entry into level-zero idle, schedules no application wakeup, and reports an unexpected wake and fails if idle returns.
+- Observe startup and sustained sleep over a stated observation window using the applicable instrumentation. Check for unexplained wakeups, faults, or resets; a silent trace alone is not proof of low current.
+- Exercise the ordinary supported loader while the target is sleeping, and verify the newly loaded program's boot and expected behavior. Distinguish loader-induced wake or reset from a spontaneous wake; document any necessary operator recovery or board-specific loading constraints.
+- Verify normal boot after a genuine target power cycle, independently of the debugger's restart. Use the cold-boot sleep probe so later power evidence does not depend on residual state from previous firmware.
+- Record sizes, startup history, observation duration, loader result, and any limitations (including what was not observed over longer times).
+
+**Expected result:** the target enters and sustains the intended idle state without an unexplained wake in the observation window; the ordinary programming and cold-boot paths remain usable.
+
+**Encouraged human exercise:** perform the cold boot and observe startup, then verify that the normal Build + Load operation works from sleep.
+
+</details>
+
+<details style="margin: 0.65em 0;">
+<summary style="font-size: 1.17em; padding: 0.25em 0;"><strong>5.5 — Initial sleep-power characterization</strong></summary>
+
+- Use `Ex15_DeepSleepP` and EM•Scope raw capture to characterize steady-state current without requiring benchmark event detection. Confirm that the actual selected EM•Scope build supports raw capture; if the pinned build does not, agree on an available development tool or an equivalent instrument recording and document its version. Do not change dependency pins merely to run a checkpoint.
+- With the developer, establish the correct measurement rail, instrument mode, supply voltage, supported jumper/wiring arrangement, ground, and any required programming-to-measurement transition. Record whether the measurement includes the MCU alone or other board circuitry. Collaborate on the necessary physical setup; this check may require operator participation.
+- Measure the same program with the applicable shallow-pause floor (e.g. `-D em.hal/IdleI.minLevel=1`) and with the override omitted for default deep sleep. Keep other relevant configuration, supply, measurement point, and startup conditions comparable. Use cold boot where appropriate to exclude residual firmware state. Record stable analysis windows after transients, actual current, nominal power, retention configuration, sizes, tool/version, and supporting capture references.
+- Compare with applicable vendor specifications under comparable conditions. Investigate unexpectedly high current, instrument loading, external peripherals, clock and power-domain configuration, and retained memory; use an independent vendor example where useful. Record accepted differences and limitations rather than forcing a universal numerical threshold.
+- Restore the normal build configuration after the experiment. Preserve these development measurements in the checkpoint logbook; repeat the default sleep-current measurement during Stage 8 on the completed distro to detect regressions after subsequent services are added. Keep the earlier evidence rather than overwriting it.
+
+**Expected result:** measured evidence of the intended low-power state, and a reproducible preliminary shallow-versus-deep sleep characterization. This is a bring-up baseline, not the final CoreMark composite benchmark.
+
+**Encouraged human exercise:** inspect the raw current trace and identify startup transients and the stable sleep plateau.
 
 </details>
 
