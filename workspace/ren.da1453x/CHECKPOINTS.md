@@ -224,4 +224,19 @@ Untriggered Logic 2 capture at 24 MS/s showed D6/AppLed assert, toggle ten times
 
 </details>
 
+<details style="margin: 0.65em 0;">
+<summary style="font-size: 1.17em; padding: 0.25em 0;"><strong>2.4 — DebugP: Real-time instrumentation</strong></summary>
+
+**Passed** · `2026-12-31T11:07:13-08:00`
+
+Stock `Ex03_DebugP` built for `ren.da1453x://DA14531_PRO_DK` with `ren.da1453x://default`. The normal SPI loader verified programming. Text 2,292 B, const 60 B, data 0 B, BSS 20 B, binary 2,528 B, image signature `7530015b`.
+
+Logic 2 at 24 MS/s captured three 3.625 µs DbgA startup pulses, twelve DbgD brackets of 562.620 ms, and eleven DbgC bursts with pulse counts 1, 2, 3, 4, 1, 2, 3, 4, 1, 2, 3. D0 matched all 433 startup and output bytes, including binary and formatted records for counts 1000–1010. Count 1011 intentionally failed. SysLed repeated the two-wink failure pattern, and D0 had no final EOT.
+
+The initial falling-edge trigger caught the reset transition. A D1 low pulse of 1–15 µs isolated the startup marker. Start the capture, invoke the loader as soon as the API returns, and allow 10 s after the trigger before exporting. No extra arming delay was used. In the successful trace, reset preceded the marker by about 179 ms, and the SysLed failure pattern began 8.14 s after the marker. On retry the loader confirmed that flash contents already matched. Used the reusable `.debug/digital.csv` export.
+
+**Files** · No source changes. Used stock [DebugP](../em.prog/em.examples.basic/Ex03_DebugP.em.ts) and existing BoardC, MCU, Debug, and Console support.
+
+</details>
+
 </details>
