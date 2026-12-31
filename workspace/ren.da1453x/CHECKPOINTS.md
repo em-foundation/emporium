@@ -253,3 +253,47 @@ At 24 MS/s, the same DbgA short-pulse trigger captured three 3.625 µs startup p
 </details>
 
 </details>
+
+<details style="margin: 1em 0;">
+<summary style="font-size: 1.45em; padding: 0.25em 0;"><strong>Stage 3 — Timers and interrupts</strong></summary>
+
+<details style="margin: 0.65em 0;">
+<summary style="font-size: 1.17em; padding: 0.25em 0;"><strong>3.1 — OneShot1P: First hardware interrupt</strong></summary>
+
+**Passed** · `2026-12-31T11:20:06-08:00`
+
+Stock Ex08_OneShot1P built for ren.da1453x://DA14531_PRO_DK with ren.da1453x://default. Normal SPI programming verified. Text 2,696 B, const 32 B, data 0 B, BSS 24 B, binary 2,904 B, image signature `666b229b`.
+
+Triggered Logic 2 capture at 24 MS/s showed five D4/DbgD iteration markers and five D6/AppLed pulses of 5.627 ms, consistent with the accepted BusyWait deviation. Each D2/DbgB shallow-idle interval lasted approximately 1.0001 s, ending roughly 6 µs before its single D3/DbgC callback pulse. D0 decoded the startup record and final `04`, and D7/SysLed held high at halt.
+
+**Files** · No source changes. Used [BuildC](ren.distro.da1453x/BuildC.em.ts), [Timer0](ren.mcu.da1453x/OneShotTimer0.em.ts), [Idle](ren.mcu.da1453x/Idle.em.ts), and [OneShot1P](../em.prog/em.examples.basic/Ex08_OneShot1P.em.ts). Capture exported to reusable `.debug/digital.csv`.
+
+</details>
+
+<details style="margin: 0.65em 0;">
+<summary style="font-size: 1.17em; padding: 0.25em 0;"><strong>3.2 — OneShot2P: Interrupt-driven fibers</strong></summary>
+
+**Passed** · `2026-12-31T11:21:17-08:00`
+
+Stock Ex09_OneShot2P built for ren.da1453x://DA14531_PRO_DK with ren.da1453x://default. Normal SPI programming verified. Text 2,804 B, const 32 B, data 16 B, BSS 28 B, binary 3,028 B, image signature `9116cdcb`.
+
+DbgA-triggered Logic 2 capture at 24 MS/s showed five D6/AppLed pulses of 5.627 ms and five D2/DbgB shallow-idle intervals of about 1.00025 s. Each idle exit preceded one D3/DbgC callback marker by about 6 µs. Each callback was followed about 14.8 µs later by a D4/DbgD fiber dispatch marker. There were six dispatches in all, including the initial dispatch and the final dispatch that halted. D0 decoded standard startup and final `04`, and D7/SysLed held high at halt.
+
+**Files** · No source changes. Used [OneShot2P](../em.prog/em.examples.basic/Ex09_OneShot2P.em.ts), [FiberMgr](../em.core/em.utils/FiberMgr.em.ts), and the existing Timer0 and Idle providers. Capture exported to reusable `.debug/digital.csv`.
+
+</details>
+
+<details style="margin: 0.65em 0;">
+<summary style="font-size: 1.17em; padding: 0.25em 0;"><strong>3.3 — OneShot3P: Hardware-assisted polling</strong></summary>
+
+**Passed** · `2026-12-31T11:22:25-08:00`
+
+Stock Ex10_OneShot3P built for ren.da1453x://DA14531_PRO_DK with ren.da1453x://default. Normal SPI programming verified. Text 2,904 B, const 32 B, data 16 B, BSS 32 B, binary 3,128 B, image signature `4242f009`.
+
+Generated main.cpp bound both Poller and the application OneShot to the same Renesas Timer0 provider, with Poller use_busy false. DbgA-triggered Logic 2 capture at 24 MS/s showed five D6/AppLed pulses of 5.129–5.155 ms. Each included a roughly 5 ms D2/DbgB shallow-idle interval, and was followed by a roughly 1.00024–1.00026 s idle interval. The five long waits each ended with a D3/DbgC callback followed by D4/DbgD fiber dispatch. D0 decoded standard startup and final `04`, and D7/SysLed held high at halt.
+
+**Files** · No source changes. Used [OneShot3P](../em.prog/em.examples.basic/Ex10_OneShot3P.em.ts), [Poller](../em.core/em.mcu/Poller.em.ts), and the existing Timer0 and Idle providers. Capture exported to reusable `.debug/digital.csv`.
+
+</details>
+
+</details>
