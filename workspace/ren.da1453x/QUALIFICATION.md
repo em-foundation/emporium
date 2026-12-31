@@ -198,4 +198,17 @@ An untriggered 24 MS/s Saleae capture showed two D7/SysLed startup winks, then D
 
 </details>
 
+<details style="margin: 0.65em 0;">
+<summary style="font-size: 1.17em; padding: 0.25em 0;"><strong>2.2 — Portable console: HelloP</strong></summary>
+
+**Passed** · `2026-12-31T10:47:44-08:00`
+
+Stock `Ex01_HelloP` built for `ren.da1453x://DA14531_PRO_DK` with `ren.da1453x://default`. The normal SPI loader verified programming. Text 1,816 B, const 16 B, data 0 B, BSS 20 B, binary 2,008 B, image signature `e77c76a8`.
+
+An untriggered 24 MS/s Logic 2 capture decoded `00 00`, thirteen `03` bytes, `hello world\r\n`, and final `04` on D0/AppOut. D7/SysLed winked twice at startup, then went high at halt and stayed high through capture end. The reusable `.debug/digital.csv` export was inspected.
+
+**Files** · No source changes. Stock [HelloP](../em.prog/em.examples.basic/Ex01_HelloP.em.ts) used the [shared Console](../em.core/em.lang/Console.em.ts) and existing [BoardC](ren.distro.da1453x/BoardC.em.ts) UART2 binding.
+
+</details>
+
 </details>
