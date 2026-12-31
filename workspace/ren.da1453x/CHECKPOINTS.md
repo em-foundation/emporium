@@ -239,4 +239,17 @@ The initial falling-edge trigger caught the reset transition. A D1 low pulse of 
 
 </details>
 
+<details style="margin: 0.65em 0;">
+<summary style="font-size: 1.17em; padding: 0.25em 0;"><strong>2.5 — FiberP: Cooperative scheduling</strong></summary>
+
+**Passed** · `2026-12-31T11:11:21-08:00`
+
+Stock `Ex04_FiberP` built for `ren.da1453x://DA14531_PRO_DK` with `ren.da1453x://default`. The normal SPI loader verified programming. Text 2,628 B, const 32 B, data 16 B, BSS 28 B, binary 2,852 B, image signature `fa6b2674`.
+
+At 24 MS/s, the same DbgA short-pulse trigger captured three 3.625 µs startup pulses. D2/DbgB went low during startup and stayed low. D6/AppLed toggled ten times, averaging 562.628 ms between toggles, consistent with the accepted BusyWait deviation in 2.3. Each toggle was followed by a 6.0 µs D4/DbgD low pulse marking callback repost and redispatch. D0 showed standard startup and final `04`. SysLed stayed high at halt. Used the reusable `.debug/digital.csv` export.
+
+**Files** · No source changes. Used stock [FiberP](../em.prog/em.examples.basic/Ex04_FiberP.em.ts), shared [FiberMgr](../em.core/em.utils/FiberMgr.em.ts), and the existing Renesas [Idle provider](ren.mcu.da1453x/Idle.em.ts).
+
+</details>
+
 </details>
