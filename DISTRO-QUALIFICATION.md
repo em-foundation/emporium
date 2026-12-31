@@ -2,16 +2,16 @@
 
 This guide defines the ordered checkpoints for AI-assisted development and qualification of an EM•porium distro. Each checkpoint establishes a meaningful engineering result and identifies the minimum work needed to reach it. [EM•Tours](tours/) and [EMS-LAG](EMS-LAG.md) provide the supporting procedural and architectural knowledge.
 
-This is a living, version-controlled guide. Its initial scope covers Stages 0–1 and the first two Basic Services checkpoints; later checkpoints will be added as the methodology is exercised.
+This is a living, version-controlled guide. Its current scope covers Stages 0–2; later stages and refinements will be added as the methodology is exercised. Improve checkpoint guidance as new distro experience reveals useful implementation steps, diagnostic techniques, or pitfalls, even when no additional checkpoint is needed.
 
 ## Working through the checkpoints
 
-- Start a `QUALIFICATION.md` record at the root of the new distro package. Track checkpoints as pending until their required evidence is established.
+- Start a `CHECKPOINTS.md` record at the root of the new distro package. Track checkpoints as pending until their required evidence is established. The common qualification process is defined here; the per-distro record is the evolving engineering logbook.
 - Proceed one checkpoint at a time, using the actual hardware and current source. Explain the goal and relevant Tour material, collaborate on implementation, and investigate failures before proceeding. Do not implement future services merely in anticipation of later checkpoints.
-- Use the workspace-pinned EM•Script CLI and normal generated loading tools. Guide developers through representative EM•Builder and instrument GUI activities so they understand and can reproduce the work. Either the developer or AI can execute a check; distinguish optional learning exercises from required evidence.
+- Use the workspace-pinned EM•Script CLI and normal generated loading tools. Guide developers through representative EM•Builder and instrument GUI activities so they understand and can reproduce the work. Development is collaborative: the developer may write code, build, load, observe, and share diagnostics, or the AI may perform those tasks with the developer's agreement. Encourage meaningful hands-on exercises at each checkpoint, including independent use of the CLI and GUI, rather than treating the developer as a spectator. Once ready, establish fresh qualification evidence; suggested learning exercises are not additional mandatory tests.
 - Keep the first qualification path to one board and its default setup. Qualify meaningful alternative configurations later.
 - Record the actual timestamp, configuration, observed results, relevant evidence, and disposition in the distro record. Preserve all emitted size metrics for successful builds and significant diagnostic findings or corrective actions. Distinguish functional correctness from quantitative accuracy; do not assume identical timing or sizes across distros.
-- When qualifying an existing distro, perform each check afresh. Existing source and installed tools can be reused; historical results are a cross-check, not a substitute for current evidence. Do not remove mature code simply to recreate an earlier bring-up milestone.
+- When qualifying an existing distro, perform each check afresh. Existing source and installed tools can be reused; historical results are a cross-check, not a substitute for current evidence. Do not remove mature code simply to recreate an earlier bring-up milestone. Sizes from retrospective qualification reflect the implementation as it exists at measurement time, including later common startup and MCU services; do not interpret them as original milestone sizes or minimum incremental implementation costs. Preserve developmental measurements separately from the final qualified build-size baseline.
 - Commit at natural development milestones, rather than mandating a commit for every checkpoint. Preserve relevant source provenance, selectively requalify affected checks after changes, and identify the qualified implementation revision at completion. The cumulative record need not represent a single full-suite run.
 - Use Logic 2 where appropriate; the standard wiring legend and capture resources are provided in the Tours. Distinguish operator observations, automated measurements, and unverified or deferred work. Record exceptions explicitly.
 
@@ -221,6 +221,52 @@ Extend the board infrastructure established in 2.1 to support portable formatted
 **Expected result:** portable `printf` output operates correctly through the board's console, without hardware-specific code in the application.
 
 No additional GPIO assignments or debug services are required.
+
+**Encouraged human exercise:** build and run HelloP and view the message in the serial monitor.
+
+</details>
+
+<details style="margin: 0.65em 0;">
+<summary style="font-size: 1.17em; padding: 0.25em 0;"><strong>2.3 — BlinkerP: GPIO and BusyWait</strong></summary>
+
+- Extend `BoardC` with AppLed, using the shared `LedT` and MCU GPIO delegates.
+- Bind and calibrate the portable BusyWait provider.
+- Build, load, and execute stock `Ex02_BlinkerP`.
+- Verify the ten loop toggles of AppLed, the nominal 500 ms interval, cleanup, and normal termination using Logic 2. Distinguish initial assertion and final cleanup from the loop toggles.
+- Investigate significant timing discrepancies, adjust the calibration where necessary, and record measured intervals, program sizes, and any accepted deviation. Do not impose another distro's measured timing as a universal tolerance.
+
+**Expected result:** portable GPIO control and reasonably accurate BusyWait timing.
+
+**Encouraged human exercise:** build and run BlinkerP, then use Logic 2 cursors to measure the blink interval.
+
+</details>
+
+<details style="margin: 0.65em 0;">
+<summary style="font-size: 1.17em; padding: 0.25em 0;"><strong>2.4 — DebugP: Real-time instrumentation</strong></summary>
+
+- Introduce the standard DbgA startup marker (D1) and establish the triggered capture workflow using Logic 2.
+- Bind DbgC and DbgD through `BoardC`.
+- Build, load, and execute stock `Ex03_DebugP` with its default debug configuration.
+- Verify debug pulse counts, timing brackets, binary records, and formatted console output against the current program source.
+- Verify the intentional failure, including the corresponding SysLed failure pattern rather than normal EOT termination. Record program sizes and observations.
+
+**Expected result:** portable real-time debugging facilities operate correctly, including the standard startup trigger and intentional failure handling.
+
+**Encouraged human exercise:** inspect the captured signals and correlate them with the program source.
+
+</details>
+
+<details style="margin: 0.65em 0;">
+<summary style="font-size: 1.17em; padding: 0.25em 0;"><strong>2.5 — FiberP: Cooperative scheduling</strong></summary>
+
+- Establish the minimal Idle infrastructure and DbgB binding.
+- Build, load, and execute stock `Ex04_FiberP`.
+- Verify ten AppLed loop toggles, fiber execution markers, reposting behavior, and normal termination, using the established triggered capture.
+- Record timing and program sizes.
+
+**Expected result:** cooperative fiber scheduling operates correctly. No actual sleep or interrupt-driven wakeup is required yet.
+
+**Encouraged human exercise:** follow the fiber callback in the source while examining the captured waveform.
 
 </details>
 
