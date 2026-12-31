@@ -1,6 +1,7 @@
 # Qualification
 
-## Stage 0
+<details style="margin: 1em 0;">
+<summary style="font-size: 1.45em; padding: 0.25em 0;"><strong>Stage 0 — Establish the platform</strong></summary>
 
 <details style="margin: 0.65em 0;">
 <summary style="font-size: 1.17em; padding: 0.25em 0;"><strong>0.1 — Physical target</strong></summary>
@@ -74,7 +75,10 @@ J2 maps AppBut P0_11, AppLed P0_7, SysLed/D5 P0_9, AppOut/UART2 TX P0_5, and Dbg
 
 </details>
 
-## Stage 1
+</details>
+
+<details style="margin: 1em 0;">
+<summary style="font-size: 1.45em; padding: 0.25em 0;"><strong>Stage 1 — Bare-metal bring-up</strong></summary>
 
 <details style="margin: 0.65em 0;">
 <summary style="font-size: 1.17em; padding: 0.25em 0;"><strong>1.1 — Distro skeleton</strong></summary>
@@ -103,5 +107,20 @@ Bare-metal, LLVM -Oz, image signature `ad9c0072`. Generated C++, map, and vector
 **1.2 source files used**
 
 [BuildC.em.ts](ren.distro.da1453x/BuildC.em.ts), [StartupC.em.ts](ren.distro.da1453x/StartupC.em.ts), [setup-default.ini](setup-default.ini), [setup-sram-llvm.ini](setup-sram-llvm.ini), [Ex00_EmptyP.em.ts](../em.prog/em.examples.basic/Ex00_EmptyP.em.ts).
+
+</details>
+
+<details style="margin: 0.65em 0;">
+<summary style="font-size: 1.17em; padding: 0.25em 0;"><strong>1.3 — Native GPIO Gist build</strong></summary>
+
+**Passed** · `2026-12-30T19:52:05-08:00`
+
+`GpioNatG` built with `<bare-metal>` and `ren.da1453x://default`. The generated C++ uses native 16-bit register operations to freeze the watchdog, configure P0_9, and drive D5 high. Hardware execution belongs to 1.4.
+
+Text 184 B (+36 B over Ex00), const/data/BSS 0 B, binary 360 B, image signature `153baab2`.
+
+**Files** · No source files were added or changed in this run. The build used the existing [GpioNatG.em.ts](ren.gists.da1453x/GpioNatG.em.ts) and [Renesas da14531.h](ren.distro.da1453x/inc/da14531.h). It generated `.emscript/ren.gists.da1453x/GpioNatG.cpp` and refreshed the build outputs in `.emscript/.out/`.
+
+</details>
 
 </details>
