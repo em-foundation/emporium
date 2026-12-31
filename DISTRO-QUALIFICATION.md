@@ -2,7 +2,7 @@
 
 This guide defines the ordered checkpoints for AI-assisted development and qualification of an EM•porium distro. Each checkpoint establishes a meaningful engineering result and identifies the minimum work needed to reach it. [EM•Tours](tours/) and [EMS-LAG](EMS-LAG.md) provide the supporting procedural and architectural knowledge.
 
-This is a living, version-controlled guide. Its current scope covers Stages 0–2; later stages and refinements will be added as the methodology is exercised. Improve checkpoint guidance as new distro experience reveals useful implementation steps, diagnostic techniques, or pitfalls, even when no additional checkpoint is needed.
+This is a living, version-controlled guide. Its current scope covers Stages 0–3; later stages and refinements will be added as the methodology is exercised. Improve checkpoint guidance as new distro experience reveals useful implementation steps, diagnostic techniques, or pitfalls, even when no additional checkpoint is needed.
 
 ## Working through the checkpoints
 
@@ -267,6 +267,57 @@ No additional GPIO assignments or debug services are required.
 **Expected result:** cooperative fiber scheduling operates correctly. No actual sleep or interrupt-driven wakeup is required yet.
 
 **Encouraged human exercise:** follow the fiber callback in the source while examining the captured waveform.
+
+</details>
+
+</details>
+
+<details style="margin: 1em 0;">
+<summary style="font-size: 1.45em; padding: 0.25em 0;"><strong>Stage 3 — Timers and interrupts</strong></summary>
+
+Follow Tour 103/06. Establish hardware interrupt delivery, one-shot timing, and shallow idle before introducing deeper sleep modes. Continue using the same board and default setup, and the DbgA-triggered Logic 2 workflow established in Stage 2. Select a trigger that isolates the startup marker from reset transitions, and capture long enough to observe the complete example. Record program sizes, measured timings, and significant developmental issues; assess timing against the requested intervals and the capabilities of the target rather than another distro's measured values.
+
+<details style="margin: 0.65em 0;">
+<summary style="font-size: 1.17em; padding: 0.25em 0;"><strong>3.1 — OneShot1P: First hardware interrupt</strong></summary>
+
+- Populate the MCU-specific interrupt declarations in `BuildC`, following the vendor's interrupt numbering and vector order. Reuse architecture-specific interrupt machinery, such as the ARM `IntrVec` and `GlobalInterrupts` modules, where applicable.
+- Bind the shared global interrupt service and implement the hardware `OneShot` provider, including timer clock and reload calculations, interrupt registration, pending-event acknowledgement, and callback delivery.
+- Extend `Idle` to support shallow idle and interrupt-driven wakeup, using DbgB to mark MCU activity. Do not introduce deep sleep yet.
+- Build, load, and execute stock `Ex08_OneShot1P`.
+- Inspect AppLed, DbgB, DbgC, and DbgD, correlating the five short LED pulses (nominal 5 ms), five approximately one-second timer waits, idle transitions, and interrupt callbacks with the source. Confirm normal termination using AppOut and SysLed.
+- Investigate premature or missing interrupts, incorrect clock rates, and significant timing discrepancies. Record measured intervals, sizes, and any accepted deviations.
+
+**Expected result:** the hardware timer reliably interrupts shallow idle, delivers its callback once per arm, and allows the application to complete all five iterations and terminate normally.
+
+**Encouraged human exercise:** inspect the interrupt declarations and timer driver, then run the example and measure the timer intervals and idle transitions in Logic 2.
+
+</details>
+
+<details style="margin: 0.65em 0;">
+<summary style="font-size: 1.17em; padding: 0.25em 0;"><strong>3.2 — OneShot2P: Interrupt-driven fibers</strong></summary>
+
+- Use the OneShot and Idle infrastructure established in 3.1, together with the cooperative scheduler qualified in 2.5.
+- Build, load, and execute stock `Ex09_OneShot2P`.
+- Verify that each timer interrupt posts the fiber and wakes the idle scheduler, and that the fiber is subsequently dispatched. Correlate DbgB, DbgC, DbgD, and AppLed in the triggered capture.
+- Verify five short LED pulses, five approximately one-second timer waits, and normal termination. Record timings and sizes.
+
+**Expected result:** hardware interrupt delivery and cooperative fiber scheduling work together reliably, without requiring further major distro infrastructure.
+
+**Encouraged human exercise:** follow the ISR callback and fiber posting in the source, then identify the corresponding events in the captured waveform.
+
+</details>
+
+<details style="margin: 0.65em 0;">
+<summary style="font-size: 1.17em; padding: 0.25em 0;"><strong>3.3 — OneShot3P: Hardware-assisted polling</strong></summary>
+
+- Bind the `OneShot` proxy in the shared `Poller` module to the appropriate hardware timer provider.
+- Build, load, and execute stock `Ex10_OneShot3P`. Confirm that Poller uses the intended provider in the resolved configuration or generated code.
+- Verify that the short polling delay and the subsequent interrupt-driven wait operate correctly, including repeated timer reuse where the same provider serves both.
+- Measure five approximately 5 ms AppLed pulses and five approximately one-second waits. Confirm normal termination, and record the timings and sizes.
+
+**Expected result:** hardware-assisted polling and interrupt-driven waits work coherently through the portable interfaces.
+
+**Encouraged human exercise:** compare the measured short pulse widths in OneShot2P and OneShot3P, and relate the difference to BusyWait calibration and hardware timer resolution.
 
 </details>
 
