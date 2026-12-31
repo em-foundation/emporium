@@ -123,4 +123,17 @@ Text 184 B (+36 B over Ex00), const/data/BSS 0 B, binary 360 B, image signature 
 
 </details>
 
+<details style="margin: 0.65em 0;">
+<summary style="font-size: 1.17em; padding: 0.25em 0;"><strong>1.4 — First native execution and loading</strong></summary>
+
+**Passed** · `2026-12-31T03:58:44.975Z`
+
+The normal generated loader used J-Link/SWD to program and verify the `GpioNatG` image in motherboard SPI flash, then reset into Boot ROM. The operator confirmed D5 stayed on after loading and returned to steady on after SW1 reset.
+
+The operator also completed EM•Builder Build + Load for `GpioNatG` using `<bare-metal>` and `ren.da1453x://default`. Its image signature matched 1.3 (`153baab2`).
+
+**Files** · No source files added or changed. The generated `.emscript/load.sh` used the existing [DA14531 loader](ren.distro.da1453x/load-da14531.sh) and produced `.emscript/.out/main.out.spi.bin` for programming.
+
+</details>
+
 </details>
