@@ -5,6 +5,12 @@ import * as BusyWaitI from '@em.hal/BusyWaitI.em'
 
 export const scalar = $config<u8>(1)
 
+export namespace em$meta {
+    export function em$construct() {
+        scalar.$$val += $property('em.utils/BusyWait.scalarDelta', 0)
+    }
+}
+
 export function wait(usecs: u32): void {
     if (usecs == 0) return
     let cnt = usecs * scalar
