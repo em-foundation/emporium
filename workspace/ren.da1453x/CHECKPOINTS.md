@@ -222,6 +222,21 @@ Untriggered Logic 2 capture at 24 MS/s showed D6/AppLed assert, toggle ten times
 
 **Files** · No source changes. Used stock [BlinkerP](../em.prog/em.examples.basic/Ex02_BlinkerP.em.ts), [BoardC](ren.distro.da1453x/BoardC.em.ts), and [BusyWait](../em.core/em.utils/BusyWait.em.ts).
 
+**BusyWait scalar calibration** · `2026-12-31T14:57:56-08:00`
+
+Fresh BlinkerP runs used the same Renesas board and default setup, verified SPI loads, and untriggered Logic 2 captures at 24 MS/s. Generated C++ confirmed each effective scalar. Each run produced ten timed toggles, cleanup, and a steady high SysLed at halt. Errors are relative to the nominal 500 ms wait.
+
+| CLI scalarDelta | Effective scalar | Mean interval | Error | Text / const / data / BSS (B) | Image |
+|---|---:|---:|---:|---|---|
+| -1 | 1 | 281.311392 ms | -43.737722% | 1848 / 0 / 0 / 20 | 2024 B, `f7ed0d5a` |
+| 0 | 2 | 562.621292 ms | +12.524258% | 1852 / 0 / 0 / 20 | 2028 B, `2110cf50` |
+| +1 | 3 | 750.161188 ms | +50.032238% | 1852 / 0 / 0 / 20 | 2028 B, `ae8a12a9` |
+| Omitted | 2 | 562.621221 ms | +12.524244% | 1852 / 0 / 0 / 20 | 2028 B, `2110cf50` |
+
+The measured steps were 281.310 ms from scalar 1 to 2 and 187.540 ms from 2 to 3. Integer adjustment was coarse and the steps were unequal with this build. Scalar 2 was closest to 500 ms among the tested settings. Explicit zero and omitted override produced identical binaries, also matching the fresh pre-edit baseline.
+
+**Files** · Shared [BusyWait](../em.core/em.utils/BusyWait.em.ts) applies the numeric property in meta construction after BoardC sets the nominal scalar, with a default delta of zero. The caller supplies a valid integer delta that keeps the effective scalar in 1–255. BoardC was unchanged. The final no-override run reused `.debug/digital.csv`.
+
 </details>
 
 <details style="margin: 0.65em 0;">
