@@ -18,3 +18,9 @@
 - [610-01-B schematic](https://www.renesas.com/en/document/sch/da1453x-pro-development-kit-610-01-b-schematic)
 - [daughterboard schematic and layout, UM-B-114 Rev. 1.7, pp. 58–59](https://www.renesas.com/en/document/mat/um-b-114-da14531-development-kit-pro-hardware-user-manual#page=58)
 - [CE0001 errata, Rev. 1.1](https://www.renesas.com/en/document/dve/da14531-errata-datasheet)
+
+## Stage 1
+
+| Checkpoint | Qualified at | Result | Evidence |
+|---|---|---|---|
+| **1.1 ✓** | `2026-12-30T19:25:01-08:00` | Package marker, qualification record, distro and Gists buckets, and BuildC composite verified. | Local package inspection. |
