@@ -2,7 +2,7 @@
 
 This guide defines the ordered checkpoints for AI-assisted development and qualification of an EM•porium distro. Each checkpoint establishes a meaningful engineering result and identifies the minimum work needed to reach it. [EM•Tours](tours/) and [EMS-LAG](EMS-LAG.md) provide the supporting procedural and architectural knowledge.
 
-This is a living, version-controlled guide. Its current scope covers Stages 0–3; later stages and refinements will be added as the methodology is exercised. Improve checkpoint guidance as new distro experience reveals useful implementation steps, diagnostic techniques, or pitfalls, even when no additional checkpoint is needed.
+This is a living, version-controlled guide. Its current scope covers Stages 0–4; later stages and refinements will be added as the methodology is exercised. Improve checkpoint guidance as new distro experience reveals useful implementation steps, diagnostic techniques, or pitfalls, even when no additional checkpoint is needed.
 
 ## Working through the checkpoints
 
@@ -234,6 +234,8 @@ No additional GPIO assignments or debug services are required.
 - Build, load, and execute stock `Ex02_BlinkerP`.
 - Verify the ten loop toggles of AppLed, the nominal 500 ms interval, cleanup, and normal termination using Logic 2. Distinguish initial assertion and final cleanup from the loop toggles.
 - Investigate significant timing discrepancies, adjust the calibration where necessary, and record measured intervals, program sizes, and any accepted deviation. Do not impose another distro's measured timing as a universal tolerance.
+- When using the shared `em.utils/BusyWait` implementation, characterize integer calibration granularity using the pinned CLI's repeatable `-D em.utils/BusyWait.scalarDelta=<signed-integer>` property. Compare the nominal scalar with nearby valid settings (normally -1, 0, and +1); keep the effective scalar in 1–255. Verify the effective value in the generated code and measure actual intervals, timing error, and step sizes. Do not presume linear scaling: generated loop code may vary with the scalar. Compare zero and omitted overrides to confirm the normal configuration is unchanged. For a different BusyWait provider, use its applicable calibration mechanism and document its resolution or limitations.
+- Select or confirm the best practical nominal calibration, record the rationale and any accepted residual error, and remove experimental overrides for subsequent checkpoints.
 
 **Expected result:** portable GPIO control and reasonably accurate BusyWait timing.
 
@@ -318,6 +320,75 @@ Follow Tour 103/06. Establish hardware interrupt delivery, one-shot timing, and 
 **Expected result:** hardware-assisted polling and interrupt-driven waits work coherently through the portable interfaces.
 
 **Encouraged human exercise:** compare the measured short pulse widths in OneShot2P and OneShot3P, and relate the difference to BusyWait calibration and hardware timer resolution.
+
+</details>
+
+</details>
+
+<details style="margin: 1em 0;">
+<summary style="font-size: 1.45em; padding: 0.25em 0;"><strong>Stage 4 — RTC, alarms, and tickers</strong></summary>
+
+Follow Tour 103/07, separating functional RTC timekeeping and wakeup from deep-sleep optimization. Assess the candidate RTC peripheral's resolution, range, accuracy, clock source, power characteristics, counter or calendar representation, and alarm-match semantics. Unlike OneShot, RTC implementations can differ substantially in counter width, fractional time, rollover, calendar encoding, and wakeup capability. Work from the vendor documentation and relevant existing implementations, not assumptions about the timer used on another MCU.
+
+Continue on the same board and default setup, using the established Logic 2 startup trigger and actual build-size and timing evidence. At this stage the RTC alarm must wake a shallow-idle CPU reliably; deep-sleep entry/leave callbacks, retention, peripheral restoration, and energy optimization belong to Stage 5.
+
+For an existing distro with a deep-sleep implementation, establish support in its Idle provider for the portable interface-scoped property `em.hal/IdleI.minLevel`. Consume it through the existing numeric `$property` mechanism during meta execution. Use zero as the default, and enforce a floor on the effective sleep level when selecting the idle mode, preserving the requested level and existing get/set and save/restore semantics. On distros where level 0 selects deeper sleep and positive levels select shallow pause, use `-D em.hal/IdleI.minLevel=1` for 4.2–4.4. A provider may support a different range or additional levels; document its mapping and use an appropriate valid floor. Verify that no override (or zero) preserves normal behavior. Record the override and its effect on the actual execution and sizes; do not claim deep-sleep qualification from these runs. For a fresh distro, shallow idle may already be the only implemented mode; introduce the property as the Idle implementation evolves. No need to retrofit unrelated distros ahead of their own qualification.
+
+<details style="margin: 0.65em 0;">
+<summary style="font-size: 1.17em; padding: 0.25em 0;"><strong>4.1 — UptimeP: Portable timekeeping</strong></summary>
+
+- Establish the RTC clock and peripheral initialization, including any required power domain, epoch, counter or calendar handling, and coherent reads across rollover.
+- Implement `Rtc.getRawTime()` and the portable seconds/subseconds conversion. Bind `Common.Uptimer` through `UptimerRtc` or the applicable existing provider.
+- Build, load, and execute stock `Ex14_UptimeP` using the ordinary default configuration.
+- Compare the five formatted timestamps with the matching DbgD read brackets and elapsed time in Logic 2. Measure the bracket widths as the observable uptime-read cost (including instrumentation), and compare timestamp differences against measured elapsed time rather than nominal BusyWait delays. Record the resolution, clock error, and sizes.
+- RTC alarm interrupts are not yet required; do not claim coverage of unexercised rollover boundaries.
+
+**Expected result:** five correctly formatted, monotonically increasing timestamps with accuracy consistent with the RTC clock and resolution, followed by normal termination. Investigate meaningful timing discrepancies before proceeding.
+
+**Encouraged human exercise:** compare the timestamp difference with the Logic 2 cursors and inspect how the provider converts the hardware time representation.
+
+</details>
+
+<details style="margin: 0.65em 0;">
+<summary style="font-size: 1.17em; padding: 0.25em 0;"><strong>4.2 — Alarm1P: RTC alarm interrupts</strong></summary>
+
+- Complete the `RtcI` alarm operations, including hardware threshold conversion, compare range, interrupt registration, acknowledgement/disarming, and callback delivery. Respect the portable quarter-second deadline representation and the hardware's match horizon.
+- Bind `AlarmMgr.Rtc`, and establish the level-zero Idle path in shallow mode. For a mature provider, use the appropriate `IdleI.minLevel` override described above; confirm the intended mode in the generated code and actual capture.
+- Build, load, and execute stock `Ex11_Alarm1P`.
+- Verify five nominal 100 ms AppLed winks, five RTC waits alternating nominal 750 ms and 2 s delays (following the sequence in the current source), callback/fiber activity, and normal termination. Inspect actual arm/wake timing; account for the quarter-second quantization of relative deadlines and the time spent in the callbacks rather than demanding exact nominal delays.
+- Record measured timing, sizes, the effective idle mode, and any meaningful issues or accepted deviations.
+
+**Expected result:** repeatedly scheduled RTC alarm interrupts wake the shallow-idle scheduler and dispatch the expected fiber reliably, with normal termination.
+
+**Encouraged human exercise:** correlate the RTC alarm wake intervals and LED winks with the source and the quarter-second timing contract.
+
+</details>
+
+<details style="margin: 0.65em 0;">
+<summary style="font-size: 1.17em; padding: 0.25em 0;"><strong>4.3 — Alarm2P: Aligned alarms</strong></summary>
+
+- Use the RTC and OneShot providers together, keeping the shallow-idle override in effect where needed.
+- Build, load, and execute stock `Ex12_Alarm2P`.
+- Verify the five alternating nominal 5 ms and 100 ms AppLed winks, with subsequent callbacks aligned to the 1.5 s RTC cadence (the initial dispatch and first alignment interval can differ).
+- Compare short pulse widths with the earlier OneShot/Poller results and verify that alignment is maintained despite different callback durations. Investigate timing discrepancies and confirm normal termination. Record sizes and timing.
+
+**Expected result:** RTC-aligned scheduling and OneShot-based LED pulse timing operate coherently, maintaining the intended cadence rather than accumulating callback execution time.
+
+**Encouraged human exercise:** inspect the difference between relative and aligned wakeups, and measure successive aligned wake instants.
+
+</details>
+
+<details style="margin: 0.65em 0;">
+<summary style="font-size: 1.17em; padding: 0.25em 0;"><strong>4.4 — TickerP: Concurrent periodic timers</strong></summary>
+
+- Exercise the shared `TickerMgr` with concurrent tickers, reusing the existing RTC, OneShot, and scheduler services.
+- Build, load, and execute stock `Ex13_TickerP` in shallow idle.
+- Verify AppLed and SysLed callbacks/winks against their independent nominal 1.5 s and 1 s periods. Correlate DbgC and DbgD with each ticker. Account for coincident deadlines, callback dispatch order, terminal callback, and the final SysLed halt indication; distinguish startup and halt activity from ticker winks.
+- Check repeated scheduling and rearming, periodic alignment, absence of unexpected missing/duplicate callbacks, and normal termination. Record timing and sizes.
+
+**Expected result:** concurrent periodic timers are correctly multiplexed onto the RTC alarm service, with both tickers maintaining their intended schedules and normal termination.
+
+**Encouraged human exercise:** identify both ticker periods on the same capture, including a coincident deadline.
 
 </details>
 
