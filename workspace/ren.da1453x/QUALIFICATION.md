@@ -164,4 +164,18 @@ Text 300 B, const/data/BSS 0 B, binary 476 B, image signature `708cae37`.
 
 </details>
 
+<details style="margin: 0.65em 0;">
+<summary style="font-size: 1.17em; padding: 0.25em 0;"><strong>1.7 — Logic 2 instrumentation</strong></summary>
+
+**Passed** · `2026-12-30T20:25:26-08:00`
+
+The capture run started at `2026-12-30T20:16:23-08:00`. Logic 2 automation detected one physical analyzer. Untriggered captures at 24 MS/s started before the normal SPI load and stopped after it completed.
+
+- `GpioRegG`: D7 (SysLed/P0_9) rose and stayed high through capture end.
+- `UartRegG`: D0 (AppOut/P0_5) decoded `4F 4B 0D 0A` with valid 8N1 framing. Median bit time 8.6875 µs, approximately 115,108 baud.
+
+No source files added or changed. Both captures were exported to CSV and inspected. The manual capture exercise was optional for this run.
+
+</details>
+
 </details>
