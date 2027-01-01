@@ -136,6 +136,14 @@ function tickCbApp() {
     AppLed.wink(10)
 }
 
+function checkAndHaltIfNeeded() {
+    if (prints_after_rate_change <= 2) {
+        printf`Recent rate change, ignoring no-ticks error\n`()
+        return
+    }
+    halt()
+}
+
 function tickCbPrint() {
     count_print += 1
     prints_after_rate_change++
@@ -158,11 +166,11 @@ function tickCbPrint() {
     )
     if (divided_by > 0 && last_count_sys > 0 && last_count_sys == count_sys) {
         printf`No sys ticks detected since last print\n`()
-        halt()
+        checkAndHaltIfNeeded()
     }
     if (divided_by > 0 && last_count_app > 0 && last_count_app == count_app) {
         printf`No app ticks detected since last print\n`()
-        halt()
+        checkAndHaltIfNeeded()
     }
     last_count_app = count_app
     last_count_sys = count_sys
