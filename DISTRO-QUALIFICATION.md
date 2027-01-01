@@ -2,7 +2,7 @@
 
 This guide defines the ordered checkpoints for AI-assisted development and qualification of an EM•porium distro. Each checkpoint establishes a meaningful engineering result and identifies the minimum work needed to reach it. [EM•Tours](tours/) and [EMS-LAG](EMS-LAG.md) provide the supporting procedural and architectural knowledge.
 
-This is a living, version-controlled guide. Its current scope covers Stages 0–5; later stages and refinements will be added as the methodology is exercised. Improve checkpoint guidance as new distro experience reveals useful implementation steps, diagnostic techniques, or pitfalls, even when no additional checkpoint is needed.
+This is a living, version-controlled guide. Its current scope covers Stages 0–6; later stages and refinements will be added as the methodology is exercised. Improve checkpoint guidance as new distro experience reveals useful implementation steps, diagnostic techniques, or pitfalls, even when no additional checkpoint is needed.
 
 ## Working through the checkpoints
 
@@ -14,6 +14,7 @@ This is a living, version-controlled guide. Its current scope covers Stages 0–
 - When qualifying an existing distro, perform each check afresh. Existing source and installed tools can be reused; historical results are a cross-check, not a substitute for current evidence. Do not remove mature code simply to recreate an earlier bring-up milestone. Sizes from retrospective qualification reflect the implementation as it exists at measurement time, including later common startup and MCU services; do not interpret them as original milestone sizes or minimum incremental implementation costs. Preserve developmental measurements separately from the final qualified build-size baseline.
 - Commit at natural development milestones, rather than mandating a commit for every checkpoint. Preserve relevant source provenance, selectively requalify affected checks after changes, and identify the qualified implementation revision at completion. The cumulative record need not represent a single full-suite run.
 - Use Logic 2 where appropriate; the standard wiring legend and capture resources are provided in the Tours. Distinguish operator observations, automated measurements, and unverified or deferred work. Record exceptions explicitly.
+- For operator-assisted hardware experiments, agree on the physical setup and stimulus before initiating the run. Separate board preparation/programming, instrument connection and capture arming, human stimulus, and AI analysis. Use observed instrument readiness and explicit handshakes, rather than assuming an unattended test. For PPK2, breathing green, blue, and red were observed as available, ammeter, and source-mode indications respectively; a transition to solid blue was observed during capture but has not been established as a guaranteed capture-start cue. Confirm actual readiness with the tool or capture evidence. Board-specific wiring and operator timing belong in the individual checkpoint record.
 
 <details style="margin: 1em 0;">
 <summary style="font-size: 1.45em; padding: 0.25em 0;"><strong>Stage 0 — Establish the platform</strong></summary>
@@ -469,6 +470,73 @@ Continue from Tour 103/07 and the shallow-idle RTC milestone in Stage 4. Restore
 **Expected result:** measured evidence of the intended low-power state, and a reproducible preliminary shallow-versus-deep sleep characterization. This is a bring-up baseline, not the final CoreMark composite benchmark.
 
 **Encouraged human exercise:** inspect the raw current trace and identify startup transients and the stable sleep plateau.
+
+</details>
+
+</details>
+
+<details style="margin: 1em 0;">
+<summary style="font-size: 1.45em; padding: 0.25em 0;"><strong>Stage 6 — GPIO edge interrupts and buttons</strong></summary>
+
+Follow Tour 103/08 and the Basic Examples in Tour 101. Introduce GPIO edge interrupts and portable button services using the planned AppBut assignment (D5, green) and the board diagram. Use the same concrete board and default setup. Initially isolate GPIO interrupt delivery from deep-sleep restoration by using the shallow-idle floor established in Stage 4 (e.g. `-D em.hal/IdleI.minLevel=1` where that level selects shallow pause). Remove the override in 6.4.
+
+These examples run continuously; establish a bounded capture window containing deliberate stimuli rather than requiring an EOT or halt. Coordinate with the developer: agree on the press sequence, build and load the program, arm Logic 2 and confirm the capture is underway, then prompt the developer to press and release the physical button. The developer may also perform the capture manually and export it for analysis. Use the actual AppBut transitions and durations in the capture, rather than assuming that the requested timings were achieved. Repeat ambiguous or incomplete stimuli as needed. Record the capture duration, observed stimuli, responses, effective idle mode, program sizes, and any limitations. A button press is operator-assisted evidence, not a fully unattended hardware test.
+
+<details style="margin: 0.65em 0;">
+<summary style="font-size: 1.17em; padding: 0.25em 0;"><strong>6.1 — Button1P: GPIO edge interrupts</strong></summary>
+
+- Implement the MCU-specific `EdgeI` provider, bind `AppButEdge` through BoardC, and verify the physical input assignment, pull configuration, and polarity. Consult the vendor reference software for interrupt clock/power prerequisites, shared IRQ dispatch, pending-event acknowledgement, counter reset, and rearming.
+- Build, load, and execute stock `Ex05_Button1P` in shallow idle.
+- Ask the developer to press and release the button several times, with clearly separated presses. Correlate D5/AppBut with DbgB idle transitions, DbgC interrupt-handler markers, and the nominal 5 ms AppLed winks. Verify input release and repeated successful detection; one working interrupt is insufficient.
+- Distinguish physical switch bounce from missing or duplicate interrupt delivery. Investigate failures to acknowledge or rearm rather than masking them with debounce.
+
+**Expected result:** repeated physical presses reliably deliver GPIO edge interrupts and cause the expected application response in shallow idle. Raw switch bounce may be visible; higher-level debounce is not yet required.
+
+**Encouraged human exercise:** examine the pin and interrupt configuration, and observe the press edge, handler marker, and corresponding LED response in Logic 2.
+
+</details>
+
+<details style="margin: 0.65em 0;">
+<summary style="font-size: 1.17em; padding: 0.25em 0;"><strong>6.2 — Button2P: Edge-driven fibers</strong></summary>
+
+- Reuse the Edge provider from 6.1 and the cooperative scheduler established earlier.
+- Build, load, and execute stock `Ex06_Button2P` in shallow idle.
+- Repeat several separated press/release cycles. Correlate AppBut, DbgB, the DbgC interrupt marker, the DbgD fiber-dispatch marker, and the 5 ms AppLed wink. Verify that the fiber rearms detection and that subsequent presses are handled.
+- Record measured timing and any unexplained missed or duplicate responses.
+
+**Expected result:** the GPIO interrupt posts a fiber, the scheduler dispatches it, and repeated physical presses are handled coherently.
+
+**Encouraged human exercise:** follow the interrupt-to-fiber path in the source while inspecting its corresponding markers in the capture.
+
+</details>
+
+<details style="margin: 0.65em 0;">
+<summary style="font-size: 1.17em; padding: 0.25em 0;"><strong>6.3 — Button3P: Portable button services</strong></summary>
+
+- Bind the shared `ButtonT` implementation as `BoardC.AppBut`, using the existing Edge provider. Review its portable debounce and duration contract, and ensure the timer/polling services remain accurate.
+- Build, load, and execute stock `Ex07_Button3P` in shallow idle. The current program registers nominal 100 ms and 4,000 ms duration thresholds.
+- Prompt the developer to make deliberately different presses: a tap clearly shorter than 100 ms, one or more qualifying short presses above 100 ms and below 4 s, and a sustained hold clearly longer than 4 s. Leave enough time between stimuli for any callback and rearming.
+- Measure actual press and release durations from AppBut. Verify no response to a sufficiently short tap, one nominal 5 ms AppLed wink after each qualifying short press is released, and one nominal 40 ms SysLed wink while a sufficiently long hold is still active. Account for actual polling granularity and timing accuracy; avoid classifying ambiguous near-threshold stimuli as failures.
+- Correlate the DbgC callback marker with the physical stimulus and LED response. Check repeatability and unexpected extra callbacks, and document observed thresholds or limitations.
+
+**Expected result:** the shared portable button service rejects brief taps, distinguishes qualifying short presses from sustained holds, and responds correctly to repeated user input.
+
+**Encouraged human exercise:** try the different press durations yourself, and compare what you observed with the measured input waveform and application response.
+
+</details>
+
+<details style="margin: 0.65em 0;">
+<summary style="font-size: 1.17em; padding: 0.25em 0;"><strong>6.4 — GPIO wakeup from deep sleep</strong></summary>
+
+- Remove the shallow-idle override to restore the default deep-sleep configuration.
+- Extend the Edge provider's sleep-entry and sleep-leave integration as needed to preserve or restore the input state, pin mux, pull configuration, wake source, interrupt state, and rearming behavior. Respect the normal callback and interrupt-restoration ordering.
+- Repeat the representative press/release sequences from Ex05, Ex06, and Ex07 using the default idle behavior. Observe multiple complete sleep–press–wake–release–return-to-sleep cycles, not simply the first wake.
+- Correlate actual AppBut stimuli, DbgB mode markers, handler/fiber callbacks, and driven LED winks. Account for pins that become high impedance in sleep and for wake latency. Confirm continued detection after release, correct portable debounce and hold behavior, and return to the intended idle mode, without unexpected restarts or missed wakes.
+- Record separate results for each example, timing and sizes, mode evidence, and any board-specific limitations. A functional capture verifies the intended wake path, not its power consumption; repeat the default sleep-current measurement on the completed distro during Stage 8.
+
+**Expected result:** the raw edge, edge-driven fiber, and higher-level button examples operate reliably across repeated deep-sleep cycles in the default configuration. Document applicable exceptions for targets without a usable button or GPIO wake source.
+
+**Encouraged human exercise:** compare the shallow- and deep-idle captures, including wake latency and the restoration of the physical input after release.
 
 </details>
 
