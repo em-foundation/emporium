@@ -688,6 +688,10 @@ EM•Scope 27.0.1, PPK2 ammeter mode, nominal 3.0 V, 10 s at 100 kS/s, with oper
 
 Retaining SysRAM3 increased modeled sleep current by 0.194 µA (19%). Mean event energy differed by 0.35%. Both scores reproduced from the extracted [checkpoint-9.3 capture](ren.distro.da1453x/emscope-captures/checkpoint-9.3/).
 
+**Deferred:** Retaining only the 16 KiB SysRAM1 is plausible for CoreMarkC. It would require moving writable state and the stack into SysRAM1, then verifying memory headroom and wake from Extended Sleep. The datasheet gives typical RCX sleep currents for 20 and 48 KiB, so the savings from dropping SysRAM2 remain unmeasured. We kept the existing linker layout for qualification. [Renesas datasheet, DC characteristics](https://www.mouser.com/datasheet/2/698/REN_DA14531_3v6_DST_20220921-3075800.pdf#page=33)
+
 </details>
+
+**Stage 9 closeout.** We kept the 28 KiB linker and retention layout as the default for application headroom. GCC was included because developers use it, and the 48 KiB run measured the cost of retaining the extra bank. We deferred 16 KiB retention because it requires linker changes and its savings are unmeasured. We skipped 8 MHz because Renesas publishes no comparable active-current figure to suggest lower energy per workload, and we left the 32 kHz crystal option open because crystal population on this board is unverified. The distro source, checkpoint procedures, and saved captures give developers a baseline for running whichever variations matter to their application and contributing the results back to EM•porium.
 
 </details>
