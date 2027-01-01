@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "program": "em.mark.coremark/CoreMarkC",
+  "board": "ren.da1453x://DA14531_PRO_DK",
+  "setup": "ren.da1453x://default",
+  "imageSizes": {
+    "text": 5912,
+    "const": 396,
+    "data": 284,
+    "bss": 1488
+  },
+  "acquisition": {
+    "mode": "-A",
+    "voltage": 3,
+    "duration": 10
+  }
+}

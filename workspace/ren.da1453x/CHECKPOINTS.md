@@ -582,3 +582,55 @@ Stage 7 functional qualification is complete for the default Renesas board and s
 </details>
 
 </details>
+
+<details style="margin: 1em 0;">
+<summary style="font-size: 1.45em; padding: 0.25em 0;"><strong>Stage 8 — Performance and energy characterization</strong></summary>
+
+<details style="margin: 0.65em 0;">
+<summary style="font-size: 1.17em; padding: 0.25em 0;"><strong>8.1 — ActiveRunnerP: Nominal work power (WRK)</strong></summary>
+
+**Passed** · `2026-12-31T19:27:59-08:00`
+
+Stock `ActiveRunnerP` (ten iterations), `ren.da1453x://DA14531_PRO_DK`, `ren.da1453x://default`, no overrides. Normal SPI programming verified. Text 5,180 B, const 468 B, data 240 B, BSS 1,476 B, binary 6,064 B, signature `bf1c2cf4`.
+
+EM•Scope 27.0.1 ran `grab --raw -PA -d 10 -v 3.0`. PPK2 in ammeter mode on daughterboard J2 measured MCU high-rail current at nominal 3.0 V Buck. PPK2 D0 monitored active-high AppLed/P0_7 with logic reference and ground. D1 was ignored. SW1 was pressed after the breathing-blue cue. The first capture had current activity but no D0 transitions. A repeat after the operator checked the signal captured both winks.
+
+At 100 kS/s, the compute window was samples [449857, 488336), **4.498570–4.883360 s**, within the common 998,400-sample interval. From the opening wink's falling edge to the closing wink's rising edge, the ten iterations took **384.790 ms** and averaged **0.809587 mA**. Integrated charge was **311.521 µC**, nominal work power **2.429 mW**, and nominal energy **934.563 µJ**. Duration was 14 µs above the SysTick result and 71.7 µs below the Saleae interval in 7.1. This is the raw compute-only window. No source changes.
+
+</details>
+
+<details style="margin: 0.65em 0;">
+<summary style="font-size: 1.17em; padding: 0.25em 0;"><strong>8.2 — DeepSleepP: Nominal sleep power (SLP)</strong></summary>
+
+**Passed** · `2026-12-31T19:30:46-08:00`
+
+Stock `Ex15_DeepSleepP` ran on `ren.da1453x://DA14531_PRO_DK` with `ren.da1453x://default` and no overrides. Generated Idle floor was zero and normal SPI programming verified. Text 2,664 B, const 72 B, data 0 B, BSS 20 B, binary 2,912 B, signature `6bc1f637`, matching 5.5.
+
+EM•Scope 27.0.1 ran `grab --raw -PA -d 10 -v 3.0` at 100 kS/s with PPK2 ammeter on daughterboard J2 MCU high rail at nominal 3.0 V Buck. Saleae and the digital harness were disconnected. The operator used the same SW1 reset cue as 5.5. Startup activity settled before 4 s. The same 7–10 s window averaged **1.093 µA** (median 1.094 µA), or **3.278 µW** nominal. This was 0.090 µA below the 5.5 mean of 1.182 µA, with no observed increase. The source retains 28 KiB in Extended Sleep; the measurement is close to the Renesas typical 1.2 µA at 20 KiB under its RCX high-rail conditions (different retention and trim). No source changes. The scratch current trace was analyzed and recycled.
+
+</details>
+
+<details style="margin: 0.65em 0;">
+<summary style="font-size: 1.17em; padding: 0.25em 0;"><strong>8.3 — CoreMarkC: Formal energy benchmark</strong></summary>
+
+**Passed** · `2026-12-31T19:45:40-08:00`
+
+Stock `em.mark.coremark/CoreMarkC` built for `ren.da1453x://DA14531_PRO_DK` with `ren.da1453x://default` and no overrides. SPI programming verified. Text 5,912 B, const 396 B, data 284 B, BSS 1,488 B, binary 6,768 B, signature `0d4375be`. The four size metrics match the existing capture metadata.
+
+EM•Scope 27.0.1 used normal `grab -PA -d 10 -v 3.0` at 100 kS/s, PPK2 ammeter on the MCU high rail at daughterboard J2, with digital instrumentation disconnected and operator SW1 reset. Two initial attempts showed near-zero current and no events. The successful retry used `scan --trim 4 --event-window 50` and selected four 50 ms work windows starting at 5.249, 6.251, 7.253, and 8.255 s, spaced 1.002 s apart. Individual event energies were 98.1, 100.2, 98.1, and 98.1 µJ.
+
+| Metric | Existing ren-da1453x-sram-llvm | New checkpoint-8.3 |
+|---|---:|---:|
+| Mean event energy | 99.665 µJ | 98.624 µJ |
+| Modeled sleep current | 1.073 µA | 1.026 µA |
+| Modeled sleep power at nominal 3.0 V | 3.220 µW | 3.078 µW |
+| EM•eralds at 1 s | 9.01 | 9.12 |
+| EM•eralds at 10 s | 70.31 | 71.64 |
+
+New event energy was 1.0% lower. The new modeled sleep current was close to the 8.2 raw plateau of 1.093 µA. Event scoring used a 50 ms periodic-work window; 8.1 measured a separate ten-iteration compute-only interval.
+
+The new result is stored alongside the existing capture at [checkpoint-8.3](ren.distro.da1453x/emscope-captures/checkpoint-8.3/), with the packaged recording, capture and analysis YAML, and program, board, setup, image sizes, and acquisition metadata. CLI scoring from the saved package reproduced both scores. Bob's EM•Builder screenshot showed both captures, four events each, and matching scores. The GUI header displayed a collection event window of 20 ms, while this capture's saved analysis and reproduced scores used 50 ms. The existing capture was preserved. Scratch captures were recycled. No source changes. Stage 8 complete.
+
+</details>
+
+</details>
