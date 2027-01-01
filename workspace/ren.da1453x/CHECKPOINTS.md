@@ -446,3 +446,70 @@ Extended Sleep drew about 1/328 of the shallow current. The source configures RC
 </details>
 
 </details>
+
+<details style="margin: 1em 0;">
+<summary style="font-size: 1.45em; padding: 0.25em 0;"><strong>Stage 6 — GPIO edge interrupts and buttons</strong></summary>
+
+<details style="margin: 0.65em 0;">
+<summary style="font-size: 1.17em; padding: 0.25em 0;"><strong>6.1 — Button1P: GPIO edge interrupts</strong></summary>
+
+**Passed with a release retrigger observed** · `2026-12-31T18:11:30-08:00`
+
+Stock `Ex05_Button1P` built for `ren.da1453x://DA14531_PRO_DK` with `ren.da1453x://default` and `-D em.hal/IdleI.minLevel=1`. Generated code confirmed the floor and DbgB showed wake from shallow idle. Normal SPI programming verified. Text 2,892 B, const 44 B, data 4 B, BSS 24 B, binary 3,116 B, signature `94b33bd8`.
+
+In a 30.016 s untriggered Logic 2 capture at 24 MS/s, three active-low D5/SW2 holds measured 150.865, 54.587, and 404.977 ms. Each falling edge produced a DbgC handler marker about 5.6 µs later and an AppLed wink of 5.138–5.152 ms. All three releases were visible. At the third release, two additional handler markers and one extra 5.129 ms wink were observed. Bob reports visible intermittent bounce on the external AppLed. Saleae showed no separate falling edge on D5 at that release, so the exact cause of the retrigger is unresolved. Raw edge handling was demonstrated on all three deliberate presses. Debounce is evaluated in 6.3.
+
+**Files** · No source changes. Used stock [Button1P](../em.prog/em.examples.basic/Ex05_Button1P.em.ts) with existing [EdgeT](ren.mcu.da1453x/EdgeT.em.ts), EdgeAux, and BoardC.
+
+</details>
+
+<details style="margin: 0.65em 0;">
+<summary style="font-size: 1.17em; padding: 0.25em 0;"><strong>6.2 — Button2P: Edge-driven fibers</strong></summary>
+
+**Passed with release retriggers observed** · `2026-12-31T18:15:35-08:00`
+
+Stock `Ex06_Button2P` built for `ren.da1453x://DA14531_PRO_DK` with `ren.da1453x://default` and `-D em.hal/IdleI.minLevel=1`. Generated code and DbgB confirmed shallow idle. Normal SPI programming verified with Saleae connected. Text 3,040 B, const 44 B, data 16 B, BSS 36 B, binary 3,276 B, signature `23c9034e`.
+
+A 36.032 s capture at 24 MS/s showed three D5/SW2 holds of 175.958, 62.626, and 455.510 ms. Each press woke idle and produced a DbgC ISR marker about 5.4 µs after the edge, followed by DbgD fiber dispatch about 16.1 µs later and a 5.108–5.141 ms AppLed wink. After the first and third holds, an additional ISR, dispatch, and wink occurred around release. No extra D5 falling transition was resolved in the digital capture. The raw edge retriggers remain unexplained, as in 6.1. All three deliberate presses were handled and the fiber rearmed successfully.
+
+A second 36.032 s capture held SW2 for 76.111, 89.651, and 3,314.727 ms. Each press produced one ISR, one fiber dispatch, and one 5.10–5.14 ms AppLed wink. None of the three releases retriggered. The earlier extra release responses were intermittent.
+
+**Files** · No source changes. Used stock [Button2P](../em.prog/em.examples.basic/Ex06_Button2P.em.ts) and existing edge and FiberMgr support. The capture was armed after loading, with no reset needed for the continuous test.
+
+</details>
+
+<details style="margin: 0.65em 0;">
+<summary style="font-size: 1.17em; padding: 0.25em 0;"><strong>6.3 — Button3P: Portable button services</strong></summary>
+
+**Passed** · `2026-12-31T18:20:19-08:00`
+
+Stock `Ex07_Button3P` built for `ren.da1453x://DA14531_PRO_DK` with `ren.da1453x://default` and `-D em.hal/IdleI.minLevel=1`. Generated code and DbgB confirmed shallow idle. Normal SPI programming verified. Text 3,180 B, const 44 B, data 16 B, BSS 48 B, binary 3,416 B, signature `cd7793e5`.
+
+The 44.032 s Logic 2 capture at 24 MS/s measured D5/SW2 holds of 61.919, 85.854, and 375.620 ms, and 5.495950 s. Both sub-100 ms taps were ignored. The qualifying short press produced one DbgC callback 25.326 ms after release and one 5.141 ms AppLed wink. The long hold produced one DbgC callback at 4.009165 s while D5 was still low, with a 40.221 ms SysLed wink. Its release produced no additional response. No unexpected callbacks in the observed window.
+
+**Files** · No source changes. Used stock [Button3P](../em.prog/em.examples.basic/Ex07_Button3P.em.ts) and the shared [ButtonT](../em.core/em.utils/ButtonT.em.ts) provider.
+
+</details>
+
+<details style="margin: 0.65em 0;">
+<summary style="font-size: 1.17em; padding: 0.25em 0;"><strong>6.4 — GPIO wakeup from deep sleep</strong></summary>
+
+**Passed with raw release bounce observed** · `2026-12-31T18:23:55-08:00`
+
+Stock button examples built for `ren.da1453x://DA14531_PRO_DK` and `ren.da1453x://default` without an Idle override. Each generated `min_level=0` and programmed successfully via the normal SPI loader. Untriggered 24 MS/s captures showed repeated DbgB three-pulse Extended Sleep entries, wake restoration, and return to sleep. No UART restart or diagnostic appeared in the observation windows.
+
+| Example | Text / const / data / BSS (B) | Binary / signature | Capture |
+|---|---|---|---:|
+| Ex05 Button1P | 2884 / 44 / 0 / 28 | 3104 B / `b19ccc43` | 35.029 s |
+| Ex06 Button2P | 3028 / 44 / 12 / 40 | 3260 B / `d010310b` | 35.029 s |
+| Ex07 Button3P | 3168 / 44 / 12 / 52 | 3400 B / `cb647986` | 47.019 s |
+
+- **Button1P:** D5 holds to first release edge were 78.362, 76.632, and 63.576 ms. Each press woke the target and produced one driven AppLed wink, beginning 1.248–1.290 ms after the press. The second release bounced, including a late 9.833 µs low excursion coincident with an extra wake and wink. Sleep-related D6 transitions were excluded.
+- **Button2P:** D5 holds to first release edge were 67.443, 48.076, and 60.964 ms. Each woke the target, produced one ISR marker after restoration, one fiber dispatch about 16 µs later, and one 5.116–5.137 ms wink. AppLed rose 1.225–1.295 ms after the press. Brief first-release bounce produced no extra wink.
+- **Button3P:** D5 holds to first release edge were 70.069, 68.099, 332.187, and 5,440.550 ms. The first two taps were ignored. The qualifying short press gave one 5.141 ms AppLed wink 69.967 ms after release. The long hold gave one 40.221 ms SysLed wink, with its DbgC callback approximately 4.010 s after press onset. Its release bounced and woke the edge path again, with no further application callback or driven wink.
+
+**Files** · No source changes. Reused the existing Edge sleep integration and three stock examples. Reused and recycled the scratch CSV after analysis.
+
+</details>
+
+</details>
