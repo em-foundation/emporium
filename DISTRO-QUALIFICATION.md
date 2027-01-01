@@ -2,14 +2,14 @@
 
 This guide defines the ordered checkpoints for AI-assisted development and qualification of an EM•porium distro. Each checkpoint establishes a meaningful engineering result and identifies the minimum work needed to reach it. [EM•Tours](tours/) and [EMS-LAG](EMS-LAG.md) provide the supporting procedural and architectural knowledge.
 
-This is a living, version-controlled guide. Stages 0–8 establish qualification of the default board and setup, culminating in the formal benchmark in 8.3. Appendix A provides optional extended characterization; it is not an additional qualification stage. Improve checkpoint guidance as new distro experience reveals useful implementation steps, diagnostic techniques, or pitfalls, even when no additional checkpoint is needed.
+This is a living, version-controlled guide. Stages 0–9 establish qualification of the default board and setup, culminating in the formal energy benchmark in 9.1. Further Stage 9 checkpoints are optional extended characterization. Improve checkpoint guidance as new distro experience reveals useful implementation steps, diagnostic techniques, or pitfalls, even when no additional checkpoint is needed.
 
 ## Working through the checkpoints
 
 - Start a `CHECKPOINTS.md` record at the root of the new distro package. Track checkpoints as pending until their required evidence is established. The common qualification process is defined here; the per-distro record is the evolving engineering logbook.
 - Proceed one checkpoint at a time, using the actual hardware and current source. Explain the goal and relevant Tour material, collaborate on implementation, and investigate failures before proceeding. Do not implement future services merely in anticipation of later checkpoints.
 - Use the workspace-pinned EM•Script CLI and normal generated loading tools. Guide developers through representative EM•Builder and instrument GUI activities so they understand and can reproduce the work. Development is collaborative: the developer may write code, build, load, observe, and share diagnostics, or the AI may perform those tasks with the developer's agreement. Encourage meaningful hands-on exercises at each checkpoint, including independent use of the CLI and GUI, rather than treating the developer as a spectator. Once ready, establish fresh qualification evidence; suggested learning exercises are not additional mandatory tests.
-- Keep the first qualification path to one board and its default setup. Explore meaningful alternative configurations in optional Appendix A. Keep GUI board/setup selections consistent with explicit CLI selections when comparing or reproducing builds; ask the developer for a screenshot when helpful.
+- Keep the first qualification path to one board and its default setup. Explore meaningful alternative configurations in optional checkpoints 9.2 onward. Keep GUI board/setup selections consistent with explicit CLI selections when comparing or reproducing builds; ask the developer for a screenshot when helpful.
 - Record the actual timestamp, configuration, observed results, relevant evidence, and disposition in the distro record. Preserve all emitted size metrics for successful builds and significant diagnostic findings or corrective actions. Distinguish functional correctness from quantitative accuracy; do not assume identical timing or sizes across distros.
 - When qualifying an existing distro, perform each check afresh. Existing source and installed tools can be reused; historical results are a cross-check, not a substitute for current evidence. Do not remove mature code simply to recreate an earlier bring-up milestone. Sizes from retrospective qualification reflect the implementation as it exists at measurement time, including later common startup and MCU services; do not interpret them as original milestone sizes or minimum incremental implementation costs. Preserve developmental measurements separately from the final qualified build-size baseline.
 - Commit at natural development milestones, rather than mandating a commit for every checkpoint. Preserve relevant source provenance, selectively requalify affected checks after changes, and identify the qualified implementation revision at completion. The cumulative record need not represent a single full-suite run.
@@ -619,11 +619,11 @@ Complete functional qualification of the portable M-core services using stock ap
 </details>
 
 <details style="margin: 1em 0;">
-<summary style="font-size: 1.45em; padding: 0.25em 0;"><strong>Stage 8 — Performance and energy characterization</strong></summary>
+<summary style="font-size: 1.45em; padding: 0.25em 0;"><strong>Stage 8 — Power characterization</strong></summary>
 
 Follow Tours 102 and 104. Functional qualification is complete for the default board and setup. Characterize that same configuration without experimental overrides. Establish reproducible measurement conditions using the board diagram, vendor documentation, and the operator-assisted programming/measurement choreography in Stage 5. Record the supply voltage, measurement rail, instrument, mode, tool version, build configuration, sizes, and any relevant wiring or retention details. Use an instrument appropriate to the target and its current range.
 
-The first two checkpoints are raw characterization experiments: EM•Scope `grab --raw` records the data, and the developer/AI subsequently selects measurement boundaries and computes the requested metrics. Raw mode does not perform the formal benchmark event analysis. For PPK2, the raw capture always includes two digital channels alongside the current stream; unconnected inputs have undefined values and must be ignored. The third checkpoint uses the normal EM•Scope benchmark acquisition/analysis workflow, not raw mode, and produces a persistent distro benchmark artifact. Preserve the raw characterization results in the logbook; scratch captures may be recycled after analysis if the procedure, windows, and numerical evidence are recorded.
+Both checkpoints are raw characterization experiments: EM•Scope `grab --raw` records the data, and the developer/AI subsequently selects measurement boundaries and computes the requested metrics. Raw mode does not perform the formal benchmark event analysis. For PPK2, the raw capture always includes two digital channels alongside the current stream; unconnected inputs have undefined values and must be ignored. Stage 9 separately uses the formal EM•Scope energy benchmark workflow. Preserve the raw characterization results in the logbook; scratch captures may be recycled after analysis if the procedure, windows, and numerical evidence are recorded. The objective is to establish nominal active and sleep power values that can be compared with the manufacturer's published specifications. Match or explain differences in supply voltage, clock frequency, execution memory, retained SRAM, peripherals, measurement rail, and workload; do not require numerical agreement with a datasheet measured under different conditions.
 
 <details style="margin: 0.65em 0;">
 <summary style="font-size: 1.17em; padding: 0.25em 0;"><strong>8.1 — ActiveRunnerP: Nominal work power (WRK)</strong></summary>
@@ -633,6 +633,8 @@ The first two checkpoints are raw characterization experiments: EM•Scope `grab
 - Use EM•Scope raw capture (`grab --raw`, with appropriate instrument mode, voltage, and duration). Arrange the load/reset and capture start so the opening and closing LED winks and the complete intervening workload are recorded. Coordinate the human reset or power-on stimulus with confirmed capture readiness. No separate Logic 2 capture is required when the synchronized power/marker capture supplies the evidence.
 - After acquisition, inspect the raw digital and current streams. Select the compute interval from the end of the opening AppLed wink to the beginning of the closing wink, accounting for actual pin polarity. Exclude startup, both winks, and console output. Confirm that both boundaries and the intervening current data are within the valid common sampled interval.
 - Calculate duration, mean work current, charge (integrated current), nominal work power, and work energy for the ten iterations (using documented voltage for nominal power/energy, or measured voltage if available). Record the analysis window and compare compute time with the functional baseline in 7.1. Do not report raw-mode results as EM•Scope benchmark scores.
+
+- Compare nominal active current/power with relevant manufacturer specifications, noting the test workload and conditions as well as any differences. Use the reference to assess plausibility rather than assuming CoreMark is the manufacturer's test workload.
 
 **Expected result:** reproducible nominal active-work current and power, duration, charge, and workload energy, measured over the actual ten-iteration compute interval.
 
@@ -646,7 +648,7 @@ The first two checkpoints are raw characterization experiments: EM•Scope `grab
 - Repeat the default deep-sleep characterization from 5.5 using stock `Ex15_DeepSleepP`, with the experimental idle floor omitted. Use the same rail, instrument mode, nominal voltage, measurement arrangement, startup conditions, and analysis window where practical; document any changed conditions.
 - Disconnect unnecessary digital instrumentation that could perturb low-current measurements. Neither PPK2 digital input is needed for this check; disregard the two undefined digital channels in the raw capture.
 - Use EM•Scope `grab --raw` to record current through the startup/sleep transition and a stable idle window, coordinating physical reset or power-on if needed. The developer/AI inspects the samples after acquisition and calculates the mean SLP current and nominal power in the stable plateau.
-- Compare with the developmental deep-sleep baseline in 5.5 and applicable device specifications under comparable conditions. Investigate a meaningful regression, including changes in retained state, additional services, or bench configuration. Record current, nominal power, analysis window, sizes, and relevant deviations. Do not overwrite the Stage 5 measurements.
+- Compare with the developmental deep-sleep baseline in 5.5 and applicable device specifications under comparable conditions. Where a shallow-sleep measurement is available from Stage 5, retain it as a complementary reference; the default deep-sleep measurement remains the required baseline. Investigate a meaningful regression, including changes in retained state, additional services, or bench configuration. Record current, nominal power, analysis window, sizes, and relevant deviations. Do not overwrite the Stage 5 measurements.
 
 **Expected result:** confirmation that the completed default distro maintains the intended low sleep current, with a reproducible final SLP baseline.
 
@@ -654,38 +656,45 @@ The first two checkpoints are raw characterization experiments: EM•Scope `grab
 
 </details>
 
+</details>
+
+<details style="margin: 1em 0;">
+<summary style="font-size: 1.45em; padding: 0.25em 0;"><strong>Stage 9 — Energy benchmarking</strong></summary>
+
+Follow Tour 104. Unlike Stage 8's independent work and sleep power characterization, this stage uses the complete EM•Scope benchmark acquisition, event analysis, energy projection, and scoring workflow. Each checkpoint produces a persistent benchmark capture. The default configuration in 9.1 is required; additional configurations in 9.2 onward are optional.
+
 <details style="margin: 0.65em 0;">
-<summary style="font-size: 1.17em; padding: 0.25em 0;"><strong>8.3 — CoreMarkC: Formal energy benchmark</strong></summary>
+<summary style="font-size: 1.17em; padding: 0.25em 0;"><strong>9.1 — CoreMarkC: Default configuration (required)</strong></summary>
 
 - Build and execute `em.mark.coremark/CoreMarkC`, using the default board and setup. The qualified SleepyRunnerP workload in 7.5 establishes the expected underlying computation and periodic wakeup behavior.
 - Follow the standard EM•Scope benchmark acquisition and analysis workflow described in Tour 104, using the appropriate instrument mode, voltage, acquisition duration, and operator-assisted measurement arrangement. Do not use `--raw` for this checkpoint.
 - Inspect the event recognition and sleep intervals, choose and record appropriate analysis settings (including any startup trimming and event window), and confirm that the selected work events represent the intended workload. Compare the measured work/sleep characteristics with the functional and raw characterization results without assuming identical measurement boundaries.
-- Retain the normal benchmark capture and accompanying acquisition, analysis, program, board, setup, and image-size metadata in the distro bucket's `emscope-captures` collection, following existing naming and packaging conventions. If refreshing an existing capture, compare the new result with the previous one and coordinate any replacement; do not silently overwrite evidence.
+- Retain the normal benchmark capture and accompanying acquisition, analysis, program, board, setup, and image-size metadata in the distro bucket's `emscope-captures` collection under `checkpoint-9.1`, following existing packaging conventions. If refreshing an existing capture, compare the new result with the previous one and coordinate any replacement; do not silently overwrite evidence.
 - Verify the saved capture opens and scores correctly in EM•Builder and, where applicable, reproduce the analysis with the EM•Scope CLI. The collection's GUI event-window setting is a default for future captures, not the analysis setting of previously saved captures. Encourage the developer to align it with the intended benchmark setting; inspect the saved analysis metadata for the actual event window. Record the measured energy per event, sleep current/power, EM•eralds projections, relevant analysis settings, and capture location. Distinguish official benchmark metrics from the raw compute-only characterization in 8.1.
 
-**Expected result:** a persistent, reproducible, formally analyzed CoreMark composite capture representing the default qualified configuration and visible through the ordinary EM•porium benchmark interface.
+**Expected result:** a persistent, reproducible, formally analyzed CoreMark composite capture representing the default qualified configuration and visible through the ordinary EM•porium benchmark interface. Successful completion of 9.1 concludes the canonical qualification sequence, subject to review of explicitly documented exceptions.
 
 **Encouraged human exercise:** open the retained capture in EM•Builder and inspect its work events, sleep intervals, image sizes, setup metadata, and energy projections.
 
 </details>
 
-</details>
+<details style="margin: 0.65em 0;">
+<summary style="font-size: 1.17em; padding: 0.25em 0;"><strong>9.2 onward — CoreMarkC: Alternative configurations (optional)</strong></summary>
 
-<details style="margin: 1em 0;">
-<summary style="font-size: 1.45em; padding: 0.25em 0;"><strong>Appendix A — Extended characterization (optional)</strong></summary>
+Checkpoint 9.1 completes the canonical qualification of the default configuration. These optional checkpoints extend its formal `CoreMarkC` benchmark with meaningful configuration variations selected jointly by the developer and AI. A distro may have zero, one, or many additional captures. There is no prescribed matrix, required number of variations, or requirement to test every permutation.
 
-Checkpoint 8.3 completes the canonical qualification of the default configuration. Appendix A extends its formal `CoreMarkC` benchmark with meaningful configuration variations selected jointly by the developer and AI. A distro may have zero, one, or many additional captures. There is no prescribed matrix, required number of variations, or requirement to test every permutation.
-
-- Start each comparison from the qualified 8.3 default board and setup. Normally vary one meaningful configuration dimension at a time, restoring the default before exploring the next dimension. Combine variations only when there is a specific engineering question that warrants it.
+- Start each comparison from the qualified 9.1 default board and setup. Normally vary one meaningful configuration dimension at a time, restoring the default before exploring the next dimension. Combine variations only when there is a specific engineering question that warrants it.
 - Consider an alternate compiler, different supported SRAM retention amounts, clock frequencies, or flash versus SRAM execution, where meaningful and supported by the target. Select the minimum set of measurements that reveals the effect; for example, minimum safe retention and full retention may be sufficient. Retain results even when an alternative performs worse than the default.
 - Prefer named setups or explicit property overrides to temporary source edits. Where a useful configuration is not yet exposed, collaborate on the necessary implementation or property. Verify that the resulting configuration is valid, preserves required runtime state, and behaves correctly before measuring. Keep portability and target-specific semantics distinct, and preserve default behavior.
-- Repeat the formal 8.3 workflow (not raw capture) for each selected variation. Keep the workload, board, voltage, measurement arrangement, and other conditions consistent where practical. Adjust analysis settings when necessary to include the actual work event, and document the reason for any changed conditions.
-- Add a numbered entry (A.1, A.2, A.3, and so on) under Appendix A in the distro's `CHECKPOINTS.md`. Give each entry a descriptive title, and record the timestamp, purpose, exact configuration and changes relative to 8.3 (including any property overrides or relevant source changes), build/image sizes, acquisition and analysis settings, observed event timing and energy, sleep current/power, EM•eralds projections, and comparison with the baseline. Link the corresponding capture.
-- Store each complete benchmark package in the distro bucket's `emscope-captures` collection, using the directory names `checkpoint-A.1`, `checkpoint-A.2`, `checkpoint-A.3`, and so on. Preserve `checkpoint-8.3` as the default baseline. Keep the detailed configuration description and interpretation in the associated checkpoint entry; retain the capture's normal provenance and metadata.
+- Repeat the formal 9.1 workflow (not raw capture) for each selected variation. Keep the workload, board, voltage, measurement arrangement, and other conditions consistent where practical. Adjust analysis settings when necessary to include the actual work event, and document the reason for any changed conditions.
+- Add a numbered entry (9.2, 9.3, 9.4, and so on) under Stage 9 in the distro's `CHECKPOINTS.md`. Give each entry a descriptive title, and record the timestamp, purpose, exact configuration and changes relative to 9.1 (including any property overrides or relevant source changes), build/image sizes, acquisition and analysis settings, observed event timing and energy, sleep current/power, EM•eralds projections, and comparison with the baseline. Link the corresponding capture.
+- Store each complete benchmark package in the distro bucket's `emscope-captures` collection, using the directory names `checkpoint-9.2`, `checkpoint-9.3`, `checkpoint-9.4`, and so on. Preserve `checkpoint-9.1` as the default baseline. Keep the detailed configuration description and interpretation in the associated checkpoint entry; retain the capture's normal provenance and metadata.
 - The distro-owned collection is its characterization record. Complete capture packages may also be copied into a separate cross-distro collection organized around a common portable benchmark, retaining their provenance. Such shared comparisons are independent of the qualification requirement.
 
-**Expected result:** as many additional reproducible, formally analyzed captures as are useful for characterizing the distro's supported configuration choices. No additional captures are required for completion of Stages 0–8.
+**Expected result:** as many additional reproducible, formally analyzed captures as are useful for characterizing the distro's supported configuration choices. No additional captures are required for qualification after 9.1.
 
 **Encouraged human exercise:** open the default and alternative captures together in EM•Builder, compare the size, work, sleep, and energy metrics, and discuss the practical costs and benefits of each configuration.
+
+</details>
 
 </details>
