@@ -669,4 +669,25 @@ GCC used 21.5% more energy per event. Both scores reproduced from the extracted 
 
 </details>
 
+<details style="margin: 0.65em 0;">
+<summary style="font-size: 1.17em; padding: 0.25em 0;"><strong>9.3 — CoreMarkC: SRAM retention</strong></summary>
+
+**Passed** · `2027-01-01T23:35:55.305Z` (capture timestamp)
+
+Stock `em.mark.coremark/CoreMarkC` on `ren.da1453x://DA14531_PRO_DK` with `ren.da1453x://default` (LLVM) and `-D em.hal/McuI.sramRetainMask=7`. The Renesas Mcu provider defaults to mask 3 and uses bit 2 to retain SysRAM3. The linker layout is unchanged. The default build without an override reproduced the 9.1 image SHA `0d4375be` and size of 6,768 B. Mask 7 enabled retention of all 48 KiB, built and loaded with SHA `bac4afbf`, and retained the same text, const, data, and BSS sizes (5,912 / 396 / 284 / 1,488 B).
+
+EM•Scope 27.0.1, PPK2 ammeter mode, nominal 3.0 V, 10 s at 100 kS/s, with operator SW1 reset. The 9.1 analysis settings (`--trim 4 --event-window 50`) scored four events starting at 4.63125, 5.63325, 6.63550, and 7.63750 s, about 1.002 s apart.
+
+| Metric | 9.1 / 28 KiB | 9.3 / 48 KiB |
+|---|---:|---:|
+| Mean event energy | 98.624 µJ | 98.281 µJ |
+| Modeled sleep current | 1.026 µA | 1.220 µA |
+| Modeled sleep power | 3.078 µW | 3.660 µW |
+| EM•eralds at 1 s | 9.12 | 9.10 |
+| EM•eralds at 10 s | 71.64 | 68.74 |
+
+Retaining SysRAM3 increased modeled sleep current by 0.194 µA (19%). Mean event energy differed by 0.35%. Both scores reproduced from the extracted [checkpoint-9.3 capture](ren.distro.da1453x/emscope-captures/checkpoint-9.3/).
+
+</details>
+
 </details>

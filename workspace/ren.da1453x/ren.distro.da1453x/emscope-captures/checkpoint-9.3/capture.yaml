@@ -1,0 +1,7 @@
+capture:
+    creation_date: 2027-01-01T23:35:55.305Z
+    device: PPK2
+    duration: 10
+    sampling_rate: 100000
+    sample_count: 1000000
+    voltage: 3

@@ -6,7 +6,13 @@ import * as ExtFlashDisabler from '@ren.mcu.da1453x/ExtFlashDisabler.em'
 import * as McuI from '@em.hal/McuI.em'
 import * as $R from '@ren.distro.da1453x/REGS.em'
 
-export namespace em$meta { }
+const retainSysRam3 = $config<bool_t>(false)
+
+export namespace em$meta {
+    export function em$construct() {
+        retainSysRam3.$$val = ($property('em.hal/McuI.sramRetainMask', 3) & 0x4) !== 0
+    }
+}
 
 //>> ---- em$targ ---- <<//
 
@@ -16,7 +22,7 @@ export function isWarm(): bool_t {
 
 export function startup(): void {
     // The linker places the image and stack in SysRAM1 and SysRAM2.
-    $R.SYS.RAM_PWR_CTRL.$h = ($R.SYS.RAM_PWR_CTRL.$h & ~$R.RAM3_PWR_CTRL) | (1 << 4)
+    $R.SYS.RAM_PWR_CTRL.$h = ($R.SYS.RAM_PWR_CTRL.$h & ~$R.RAM3_PWR_CTRL) | (retainSysRam3 ? 0 : 1 << 4)
     // Boot ROM hands off on the RC oscillator. Use the crystal for UART timing.
     selectCrystalClock()
     // Set the RC32K oscillator to 32 kHz. Timer0 follows the selected low-power clock.
