@@ -369,3 +369,80 @@ A 24 MS/s DbgA-triggered capture showed five DbgC/AppLed winks and seven DbgD/Sy
 </details>
 
 </details>
+
+<details style="margin: 1em 0;">
+<summary style="font-size: 1.45em; padding: 0.25em 0;"><strong>Stage 5 — Deep-sleep operation</strong></summary>
+
+<details style="margin: 0.65em 0;">
+<summary style="font-size: 1.17em; padding: 0.25em 0;"><strong>5.1 — Alarm1P: First deep-sleep wakeup</strong></summary>
+
+**Passed** · `2026-12-31T15:47:30-08:00`
+
+Stock `Ex11_Alarm1P` built for `ren.da1453x://DA14531_PRO_DK` with `ren.da1453x://default` and no Idle override. Generated code resolved `min_level=0` and selected the DA14531 Extended Sleep path for level-zero RTC waits: set SLEEPDEEP, execute WFI, then restore the crystal clock on wake. The normal SPI loader programmed and verified the image. Text 3,688 B, const 32 B, data 28 B, BSS 36 B, binary 3,924 B, image signature `6b9a9c40`.
+
+A 24 MS/s DbgA-triggered capture showed five three-pulse DbgB sleep-entry markers and five RTC wakes. From the final entry-marker rise to the wake transition, the intervals were 544.814, 1,902.366, 646.035, 1,890.314, and 651.330 ms, comparable to the shallow-idle intervals in 4.2. The five driven AppLed winks measured 100.195–100.234 ms and were correlated with the DbgC fiber markers. Additional AppLed and debug edges at sleep/wake boundaries were excluded from the wink count. The retained application state progressed through all five waits. The full startup framing and final `04` decoded, and SysLed held high for 4.60 s after halt with no observed restart. SRAM bank retention and sleep current were not independently measured in this run.
+
+**Files** · No source changes. Used stock [Alarm1P](../em.prog/em.examples.basic/Ex11_Alarm1P.em.ts) with the existing [Idle](ren.mcu.da1453x/Idle.em.ts) and [RTC](ren.mcu.da1453x/Rtc.em.ts) providers. Inspected the reusable `.debug/digital.csv` export.
+
+</details>
+
+<details style="margin: 0.65em 0;">
+<summary style="font-size: 1.17em; padding: 0.25em 0;"><strong>5.2 — Alarm2P: Combined sleep and pause</strong></summary>
+
+**Passed** · `2026-12-31T15:52:55-08:00`
+
+Stock `Ex12_Alarm2P` built for `ren.da1453x://DA14531_PRO_DK` with `ren.da1453x://default` and no Idle override. Generated `min_level=0`. The normal SPI loader verified the image. Text 3,692 B, const 32 B, data 28 B, BSS 36 B, binary 3,928 B, image signature `22e6c695`.
+
+A 24 MS/s DbgA-triggered capture showed two-pulse DbgB shallow-pause markers during OneShot winks and three-pulse Extended Sleep entry markers before each RTC wait. The five driven D6 winks were 5.148, 100.217, 5.134, 100.203, and 5.139 ms, comparable to 4.3. After the first short alignment interval, the four DbgC fiber intervals were 1,493.022, 1,493.713, 1,503.401, and 1,503.432 ms, including the dispatch to halt. Brief wake-related pin edges were excluded by correlating with the fiber marker. D0 sent final `04`, and SysLed held high at halt.
+
+**Files** · No source changes. Used stock [Alarm2P](../em.prog/em.examples.basic/Ex12_Alarm2P.em.ts) and the existing RTC, OneShot, and Idle providers. Inspected the reusable `.debug/digital.csv` export.
+
+</details>
+
+<details style="margin: 0.65em 0;">
+<summary style="font-size: 1.17em; padding: 0.25em 0;"><strong>5.3 — TickerP: Concurrent tickers during deep sleep</strong></summary>
+
+**Passed** · `2026-12-31T15:54:17-08:00`
+
+Stock `Ex13_TickerP` built for `ren.da1453x://DA14531_PRO_DK` with `ren.da1453x://default` and no Idle override. Generated `min_level=0`. The normal SPI loader verified the image. Text 3,804 B, const 32 B, data 84 B, BSS 36 B, binary 4,096 B, image signature `63492723`.
+
+At 24 MS/s, DbgB showed repeated three-pulse Extended Sleep entries and two-pulse shallow pauses during OneShot LED timing. Correlating DbgC and DbgD with the driven pulses separated five AppLed and seven SysLed ticker winks from startup, sleep-boundary transients, and final halt. AppLed dispatch intervals were 1,502.671, 1,492.960, 1,492.950, and 1,502.713 ms. SysLed dispatch intervals were 1,101.845, 894.982, 995.350, 1,095.578, 901.272, and 1,002.267 ms. At both shared deadlines before halt, AppLed ran first, with SysLed dispatched 100.304 ms later and returning to its grid on the following tick, as in 4.4. The terminal callback halted before the coincident SysLed callback. D0 sent `04`, and SysLed held high at halt.
+
+**Files** · No source changes. Used stock [TickerP](../em.prog/em.examples.basic/Ex13_TickerP.em.ts) with the existing TickerMgr, RTC, OneShot, and Idle providers. Inspected the reusable `.debug/digital.csv` export.
+
+</details>
+
+<details style="margin: 0.65em 0;">
+<summary style="font-size: 1.17em; padding: 0.25em 0;"><strong>5.4 — DeepSleepP: Sustained sleep and recovery</strong></summary>
+
+**Passed** · `2026-12-31T16:00:35-08:00`
+
+Stock `Ex15_DeepSleepP` built for `ren.da1453x://DA14531_PRO_DK` with `ren.da1453x://default` and no Idle override. Generated `min_level=0`. Text 2,664 B, const 72 B, data 0 B, BSS 20 B, binary 2,912 B, image signature `6bc1f637`.
+
+The verified SPI load booted normally, announced `Entering deep sleep`, and emitted the three-pulse DbgB sleep-entry marker. The 24 MS/s capture showed no unexpected wake, fault, or restart for 10.671 s after the marker. While the target slept, the normal loader rewrote and verified SPI flash with stock HelloP. The resulting capture showed the full startup sequence, `hello world`, and EOT. HelloP sizes were text 1,816 B, const 16 B, data 0 B, BSS 20 B, signature `e77c76a8`. DeepSleepP was then restored and verified in flash.
+
+The operator's power-cycle capture, exported to `.debug/digital.csv`, showed a 2.238 s all-low interval, then the DbgA startup marker, two SysLed winks, the full UART preamble and sleep announcement, and the DbgB sleep-entry marker. No subsequent UART edges or restart were observed in the remaining 5.570 s. Sleep current is a separate measurement in 5.5.
+
+**Files** · No source changes. Used stock [DeepSleepP](../em.prog/em.examples.basic/Ex15_DeepSleepP.em.ts), [HelloP](../em.prog/em.examples.basic/Ex01_HelloP.em.ts), and the normal generated loader.
+
+</details>
+
+<details style="margin: 0.65em 0;">
+<summary style="font-size: 1.17em; padding: 0.25em 0;"><strong>5.5 — Initial sleep-power characterization</strong></summary>
+
+**Passed** · `2026-12-31T17:53:31-08:00`
+
+Stock Ex15_DeepSleepP on `ren.da1453x://DA14531_PRO_DK` with `ren.da1453x://default`. EM•Scope 27.0.1 ran `grab --raw -PA -d 10 -v 3.0` at 100 kS/s. The PPK2 measured the MCU high rail in series at daughterboard J2 at nominal 3.0 V Buck. Both runs used the same measurement arrangement and SW1 reset cue. Startup activity was followed by a steady plateau. Analyzed 7–10 s in each trace. Default-image cold boot was verified separately in 5.4.
+
+| Mode | Mean current | Nominal power | Text / const / data / BSS (B) | Binary / signature |
+|---|---:|---:|---|---|
+| Extended Sleep, override omitted | 1.182 µA | 3.547 µW | 2664 / 72 / 0 / 20 | 2912 B / `6bc1f637` |
+| Shallow WFI, `-D em.hal/IdleI.minLevel=1` | 388.250 µA | 1.165 mW | 2668 / 72 / 4 / 16 | 2920 B / `3d3c25c0` |
+
+Extended Sleep drew about 1/328 of the shallow current. The source configures RCX and retains SysRAM1/2 (28 KiB), with SysRAM3 powered down in sleep. The [Renesas datasheet](https://www.renesas.com/en/document/dst/da14531-datasheet#page=35) lists 1.2 µA typical with 20 KiB and 1.6 µA with 48 KiB retained under its RCX high-rail conditions. The measured floor is comparable in scale, with a different retention and trim configuration.
+
+**Stage 8 baseline** · Use the measured values, setup, and analysis window above for comparison. The raw scratch traces were analyzed and then recycled. The first deep capture hit a Windows serial invalid-handle error. The retry with direct serial access succeeded. The final build restored the no-override signature `6bc1f637`. The board remained in ammeter mode with the shallow image in flash.
+
+</details>
+
+</details>
