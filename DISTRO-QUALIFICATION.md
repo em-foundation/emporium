@@ -2,7 +2,7 @@
 
 This guide defines the ordered checkpoints for AI-assisted development and qualification of an EM•porium distro. Each checkpoint establishes a meaningful engineering result and identifies the minimum work needed to reach it. [EM•Tours](tours/) and [EMS-LAG](EMS-LAG.md) provide the supporting procedural and architectural knowledge.
 
-This is a living, version-controlled guide. Its current scope covers Stages 0–6; later stages and refinements will be added as the methodology is exercised. Improve checkpoint guidance as new distro experience reveals useful implementation steps, diagnostic techniques, or pitfalls, even when no additional checkpoint is needed.
+This is a living, version-controlled guide. Its current scope covers Stages 0–7; later stages and refinements will be added as the methodology is exercised. Improve checkpoint guidance as new distro experience reveals useful implementation steps, diagnostic techniques, or pitfalls, even when no additional checkpoint is needed.
 
 ## Working through the checkpoints
 
@@ -537,6 +537,82 @@ These examples run continuously; establish a bounded capture window containing d
 **Expected result:** the raw edge, edge-driven fiber, and higher-level button examples operate reliably across repeated deep-sleep cycles in the default configuration. Document applicable exceptions for targets without a usable button or GPIO wake source.
 
 **Encouraged human exercise:** compare the shallow- and deep-idle captures, including wake latency and the restoration of the physical input after release.
+
+</details>
+
+</details>
+
+<details style="margin: 1em 0;">
+<summary style="font-size: 1.45em; padding: 0.25em 0;"><strong>Stage 7 — Integrated applications</strong></summary>
+
+Complete functional qualification of the portable M-core services using stock applications, the same concrete board, and its ordinary default setup. Remove experimental property overrides. Follow Tour 102 for the CoreMark runners, and inspect the current Combo example source for its timing and behavioral contract. Most services should already be in place: investigate failures in the underlying providers rather than changing portable applications simply to make a qualification pass. Use the established Logic 2 capture workflow and record all build sizes, actual timing, console results, and any accepted exceptions. The continuous Combo programs require bounded observation windows rather than normal EOT termination. No power-measurement setup is required in this stage.
+
+<details style="margin: 0.65em 0;">
+<summary style="font-size: 1.17em; padding: 0.25em 0;"><strong>7.1 — ActiveRunnerP: Computation and microsecond timing</strong></summary>
+
+- Establish or verify the `Common.UsCounter` binding through BoardC, using the applicable architecture-specific provider when available. Configure its clock conversion and understand its counter width, resolution, and measurement/wrap range.
+- Build, load, and execute stock `ActiveRunnerP` in the CoreMark bucket, with its default ten iterations.
+- Verify the list, matrix, state, and final reference CRCs against Tour 102 and the current workload. Compare reported microseconds with the externally measured compute interval between the opening and closing AppLed winks; exclude the winks and subsequent console output. Ensure the measurement fits the counter's supported range. Investigate wrap, clock-conversion, or timing discrepancies rather than interpreting an invalid internal measurement as actual compute time.
+- Record all emitted size metrics, CRCs, elapsed times, timing difference, and normal termination.
+
+**Expected result:** the complete portable computational workload executes correctly, and the microsecond counter reports a valid elapsed time consistent with external instrumentation.
+
+**Encouraged human exercise:** build and execute ActiveRunnerP, inspect the CRCs and reported time in the serial monitor, and measure the compute interval using Logic 2 cursors.
+
+</details>
+
+<details style="margin: 0.65em 0;">
+<summary style="font-size: 1.17em; padding: 0.25em 0;"><strong>7.2 — HelloBlinkerP: Sustained console and timekeeping</strong></summary>
+
+- Build, load, and execute stock Combo `Ex01_HelloBlinkerP`.
+- Capture a bounded interval containing several complete timestamped hello-world records and their corresponding LED transitions. Verify the monotonically increasing application counter (advancing by five per report in the current source), elapsed timestamps, and ten nominal 500 ms BusyWait/toggle cycles per reporting interval.
+- Compare measured intervals with the actual BusyWait calibration from 2.3, accounting for console and work overhead rather than requiring exact nominal intervals. Confirm sustained operation without unexpected restarts or error output.
+
+**Expected result:** the portable GPIO, BusyWait, formatted console, and uptime services operate coherently over repeated iterations.
+
+**Encouraged human exercise:** observe the repeated console output and compare its timestamp intervals with the LED transitions.
+
+</details>
+
+<details style="margin: 0.65em 0;">
+<summary style="font-size: 1.17em; padding: 0.25em 0;"><strong>7.3 — HelloBlinkerTickerP: Dynamic concurrent tickers</strong></summary>
+
+- Build, load, and execute stock Combo `Ex02_HelloBlinkerTickerP` with default deep-sleep behavior.
+- Capture sufficiently long to establish the initial rates, observe at least the first automatic rate change (nominally after 60 s), and collect several complete reports afterward (typically about 80 s or longer, as needed for the actual target). Verify the nominal initial AppLed, SysLed, and reporting periods of 3 s, 2 s, and 5 s respectively.
+- Examine the timestamped print reports, reported counts and accumulated errors, actual LED pulses, rate-transition messages, and return to idle. Account for the quarter-second period representation, serialized callbacks, alignment, and transient count allowances in the current source. Do not confuse expected transitional markers with accumulated errors or unexpected stoppage.
+- Verify the adjusted LED rates after the automatic transition and continued periodic reporting. Record sizes, observation window, timing, and any meaningful discrepancies.
+
+**Expected result:** multiple tickers run coherently in the ordinary low-power configuration, and automatic rate changes preserve correct scheduling and reporting without accumulated application errors.
+
+**Encouraged human exercise:** observe the console status and LED cadence before and after the automatic rate change.
+
+</details>
+
+<details style="margin: 0.65em 0;">
+<summary style="font-size: 1.17em; padding: 0.25em 0;"><strong>7.4 — HelloBlinkerTickerButtonP: Interactive integrated application</strong></summary>
+
+- Build, load, and execute stock Combo `Ex03_HelloBlinkerTickerButtonP` with default idle behavior. Review its current button duration thresholds (nominally 10 ms and 2 s), periodic reports, and automatic rate-change schedule (nominally 60 s).
+- Coordinate the capture and human stimuli as in Stage 6. Observe the initial rate, then use clearly qualifying short presses to exercise rate cycling (1x, 2x, 4x, 8x, and back to 1x). Measure actual AppBut durations. Allow enough observation time to verify the changed cadence and distinguish expected rate-transition counts from stable counts. Account for the automatic rate-change ticker if it fires during the sequence.
+- Use a clearly over-two-second hold to stop the app/sys LED tickers. Verify the stop message, zero LED tick counts in settled reporting windows, and continued print-ticker operation. Then supply another qualifying short press to restart the LED tickers and observe the resumed rates and reports. Schedule or interpret stimuli relative to any automatic rate change; do not assume the stopped state lasts indefinitely.
+- Correlate button transitions, console messages, LED behavior, and idle activity. Verify no unexpected resets, persistent count errors, or unexplained duplicate button callbacks. Record the actual stimulus sequence, timing, sizes, and observed results.
+
+**Expected result:** the integrated application supports dynamic rate changes, stop/restart, and continued reporting while GPIO wakeup, buttons, timers, fibers, console, and deep sleep operate together.
+
+**Encouraged human exercise:** perform the short- and long-press sequence, and inspect how reported rates and LED cadence change.
+
+</details>
+
+<details style="margin: 0.65em 0;">
+<summary style="font-size: 1.17em; padding: 0.25em 0;"><strong>7.5 — SleepyRunnerP: Retained computation across sleep cycles</strong></summary>
+
+- Build, load, and execute stock `SleepyRunnerP` in the CoreMark bucket, using its default ten iterations and aligned one-second ticker.
+- Verify each of the ten DbgD computation brackets and successive reported CRCs against the current CoreMark reference sequence, including the final CRC. Verify periodic wakeups, retained computation/application state, return to sleep, and normal termination after the tenth iteration.
+- Measure computation duration and wake cadence. Compare individual work intervals with the ActiveRunnerP baseline rather than demanding that average per-iteration timing be identical. Record sizes, CRC sequence, measured timings, and any discrepancies.
+- Establish this functional workload before attempting an energy benchmark; no power measurements are required here.
+
+**Expected result:** the same portable computational workload runs correctly in periodic bursts across repeated deep-sleep cycles, retaining the necessary state and reaching normal termination. This qualifies the workload behavior used in subsequent energy characterization.
+
+**Encouraged human exercise:** compare the continuous ActiveRunnerP compute interval with the separated SleepyRunnerP work brackets and idle intervals.
 
 </details>
 
