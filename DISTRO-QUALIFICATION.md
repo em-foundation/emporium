@@ -2,7 +2,7 @@
 
 This guide defines the ordered checkpoints for AI-assisted development and qualification of an EM•porium distro. Each checkpoint establishes a meaningful engineering result and identifies the minimum work needed to reach it. [EM•Tours](tours/) and [EMS-LAG](EMS-LAG.md) provide the supporting procedural and architectural knowledge.
 
-This is a living, version-controlled guide. Its current scope covers Stages 0–7; later stages and refinements will be added as the methodology is exercised. Improve checkpoint guidance as new distro experience reveals useful implementation steps, diagnostic techniques, or pitfalls, even when no additional checkpoint is needed.
+This is a living, version-controlled guide. Its current scope covers Stages 0–8; later stages and refinements will be added as the methodology is exercised. Improve checkpoint guidance as new distro experience reveals useful implementation steps, diagnostic techniques, or pitfalls, even when no additional checkpoint is needed.
 
 ## Working through the checkpoints
 
@@ -613,6 +613,59 @@ Complete functional qualification of the portable M-core services using stock ap
 **Expected result:** the same portable computational workload runs correctly in periodic bursts across repeated deep-sleep cycles, retaining the necessary state and reaching normal termination. This qualifies the workload behavior used in subsequent energy characterization.
 
 **Encouraged human exercise:** compare the continuous ActiveRunnerP compute interval with the separated SleepyRunnerP work brackets and idle intervals.
+
+</details>
+
+</details>
+
+<details style="margin: 1em 0;">
+<summary style="font-size: 1.45em; padding: 0.25em 0;"><strong>Stage 8 — Performance and energy characterization</strong></summary>
+
+Follow Tours 102 and 104. Functional qualification is complete for the default board and setup. Characterize that same configuration without experimental overrides. Establish reproducible measurement conditions using the board diagram, vendor documentation, and the operator-assisted programming/measurement choreography in Stage 5. Record the supply voltage, measurement rail, instrument, mode, tool version, build configuration, sizes, and any relevant wiring or retention details. Use an instrument appropriate to the target and its current range.
+
+The first two checkpoints are raw characterization experiments: EM•Scope `grab --raw` records the data, and the developer/AI subsequently selects measurement boundaries and computes the requested metrics. Raw mode does not perform the formal benchmark event analysis. For PPK2, the raw capture always includes two digital channels alongside the current stream; unconnected inputs have undefined values and must be ignored. The third checkpoint uses the normal EM•Scope benchmark acquisition/analysis workflow, not raw mode, and produces a persistent distro benchmark artifact. Preserve the raw characterization results in the logbook; scratch captures may be recycled after analysis if the procedure, windows, and numerical evidence are recorded.
+
+<details style="margin: 0.65em 0;">
+<summary style="font-size: 1.17em; padding: 0.25em 0;"><strong>8.1 — ActiveRunnerP: Nominal work power (WRK)</strong></summary>
+
+- Build and load stock `ActiveRunnerP` with its default ten CoreMark iterations. Use the supported programming arrangement and the normal loader; then coordinate changing to the power-measurement arrangement with the developer where necessary.
+- Connect the PPK2's digital input D0 to the physical AppLed signal, with the correct logic voltage reference and common ground for the measurement arrangement. Verify the pin and its active polarity from the board configuration. D1 need not be connected; disregard its values. For another suitable instrument, establish an equivalent synchronized current/marker measurement.
+- Use EM•Scope raw capture (`grab --raw`, with appropriate instrument mode, voltage, and duration). Arrange the load/reset and capture start so the opening and closing LED winks and the complete intervening workload are recorded. Coordinate the human reset or power-on stimulus with confirmed capture readiness. No separate Logic 2 capture is required when the synchronized power/marker capture supplies the evidence.
+- After acquisition, inspect the raw digital and current streams. Select the compute interval from the end of the opening AppLed wink to the beginning of the closing wink, accounting for actual pin polarity. Exclude startup, both winks, and console output. Confirm that both boundaries and the intervening current data are within the valid common sampled interval.
+- Calculate duration, mean work current, charge (integrated current), nominal work power, and work energy for the ten iterations (using documented voltage for nominal power/energy, or measured voltage if available). Record the analysis window and compare compute time with the functional baseline in 7.1. Do not report raw-mode results as EM•Scope benchmark scores.
+
+**Expected result:** reproducible nominal active-work current and power, duration, charge, and workload energy, measured over the actual ten-iteration compute interval.
+
+**Encouraged human exercise:** inspect both AppLed winks in the raw trace, identify the computation window, and compare the measured time with the earlier Logic 2 result.
+
+</details>
+
+<details style="margin: 0.65em 0;">
+<summary style="font-size: 1.17em; padding: 0.25em 0;"><strong>8.2 — DeepSleepP: Nominal sleep power (SLP)</strong></summary>
+
+- Repeat the default deep-sleep characterization from 5.5 using stock `Ex15_DeepSleepP`, with the experimental idle floor omitted. Use the same rail, instrument mode, nominal voltage, measurement arrangement, startup conditions, and analysis window where practical; document any changed conditions.
+- Disconnect unnecessary digital instrumentation that could perturb low-current measurements. Neither PPK2 digital input is needed for this check; disregard the two undefined digital channels in the raw capture.
+- Use EM•Scope `grab --raw` to record current through the startup/sleep transition and a stable idle window, coordinating physical reset or power-on if needed. The developer/AI inspects the samples after acquisition and calculates the mean SLP current and nominal power in the stable plateau.
+- Compare with the developmental deep-sleep baseline in 5.5 and applicable device specifications under comparable conditions. Investigate a meaningful regression, including changes in retained state, additional services, or bench configuration. Record current, nominal power, analysis window, sizes, and relevant deviations. Do not overwrite the Stage 5 measurements.
+
+**Expected result:** confirmation that the completed default distro maintains the intended low sleep current, with a reproducible final SLP baseline.
+
+**Encouraged human exercise:** compare the stable sleep plateaus and recorded measurement conditions from Stages 5 and 8.
+
+</details>
+
+<details style="margin: 0.65em 0;">
+<summary style="font-size: 1.17em; padding: 0.25em 0;"><strong>8.3 — CoreMarkC: Formal energy benchmark</strong></summary>
+
+- Build and execute `em.mark.coremark/CoreMarkC`, using the default board and setup. The qualified SleepyRunnerP workload in 7.5 establishes the expected underlying computation and periodic wakeup behavior.
+- Follow the standard EM•Scope benchmark acquisition and analysis workflow described in Tour 104, using the appropriate instrument mode, voltage, acquisition duration, and operator-assisted measurement arrangement. Do not use `--raw` for this checkpoint.
+- Inspect the event recognition and sleep intervals, choose and record appropriate analysis settings (including any startup trimming and event window), and confirm that the selected work events represent the intended workload. Compare the measured work/sleep characteristics with the functional and raw characterization results without assuming identical measurement boundaries.
+- Retain the normal benchmark capture and accompanying acquisition, analysis, program, board, setup, and image-size metadata in the distro bucket's `emscope-captures` collection, following existing naming and packaging conventions. If refreshing an existing capture, compare the new result with the previous one and coordinate any replacement; do not silently overwrite evidence.
+- Verify the saved capture opens and scores correctly in EM•Builder and, where applicable, reproduce the analysis with the EM•Scope CLI. Record the measured energy per event, sleep current/power, EM•eralds projections, relevant analysis settings, and capture location. Distinguish official benchmark metrics from the raw compute-only characterization in 8.1.
+
+**Expected result:** a persistent, reproducible, formally analyzed CoreMark composite capture representing the default qualified configuration and visible through the ordinary EM•porium benchmark interface.
+
+**Encouraged human exercise:** open the retained capture in EM•Builder and inspect its work events, sleep intervals, image sizes, setup metadata, and energy projections.
 
 </details>
 
