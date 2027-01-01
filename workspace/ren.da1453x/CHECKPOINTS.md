@@ -513,3 +513,72 @@ Stock button examples built for `ren.da1453x://DA14531_PRO_DK` and `ren.da1453x:
 </details>
 
 </details>
+
+<details style="margin: 1em 0;">
+<summary style="font-size: 1.45em; padding: 0.25em 0;"><strong>Stage 7 — Integrated applications</strong></summary>
+
+<details style="margin: 0.65em 0;">
+<summary style="font-size: 1.17em; padding: 0.25em 0;"><strong>7.1 — ActiveRunnerP: Computation and microsecond timing</strong></summary>
+
+**Passed** · `2026-12-31T18:38:58-08:00`
+
+Stock `ActiveRunnerP` ran ten CoreMark iterations on `ren.da1453x://DA14531_PRO_DK` with `ren.da1453x://default` and no overrides. Normal SPI programming verified. Text 5,180 B, const 468 B, data 240 B, BSS 1,476 B, binary 6,064 B, signature `bf1c2cf4`.
+
+BoardC binds the shared 24-bit ARM SysTick counter at 16 MHz (62.5 ns per tick, integer microsecond output, approximately 1.049 s before wrap). It reported 384,776 µs. The 24 MS/s DbgA-triggered Logic 2 capture measured 384,861.666 µs from the end of the opening AppLed wink to the start of the closing wink, excluding the LEDs and console work. The external interval was 85.666 µs longer (+0.02226%) and both measurements fit the counter range.
+
+D0 decoded list `e714`, matrix `1fd7`, state `8e3a`, and final `fcaf`, matching the ten-iteration Tour 102 reference. D0 sent final `04` and SysLed held high at halt. No source changes or energy measurements. The logic trace was analyzed and recycled.
+
+</details>
+
+<details style="margin: 0.65em 0;">
+<summary style="font-size: 1.17em; padding: 0.25em 0;"><strong>7.2 — HelloBlinkerP: Sustained console and timekeeping</strong></summary>
+
+**Passed** · `2026-12-31T18:40:32-08:00`
+
+Stock `Ex01_HelloBlinkerP` ran on `ren.da1453x://DA14531_PRO_DK` with `ren.da1453x://default` and no overrides. Normal SPI programming verified. Text 2,664 B, const 60 B, data 0 B, BSS 20 B, binary 2,900 B, signature `9fc9d86a`.
+
+A 23.046 s DbgA-triggered Logic 2 capture at 24 MS/s showed four complete hello records, counts 0, 5, 10, and 15, with RTC timestamps 1.369, 6.989, 12.629, and 18.239 s. Saleae measured 5.628730, 5.628996, and 5.628850 s between records, with ten AppLed toggles in each interval and mean within-interval edge spacing of 562.623–562.626 ms. This agreed with the accepted BusyWait timing in 2.3 plus console overhead. There was one startup frame and no observed error or restart. No source changes or energy measurements. The logic trace was analyzed and recycled.
+
+</details>
+
+<details style="margin: 0.65em 0;">
+<summary style="font-size: 1.17em; padding: 0.25em 0;"><strong>7.3 — HelloBlinkerTickerP: Dynamic concurrent tickers</strong></summary>
+
+**Passed** · `2026-12-31T18:42:42-08:00`
+
+Stock `Ex02_HelloBlinkerTickerP` ran on `ren.da1453x://DA14531_PRO_DK` with `ren.da1453x://default` and no overrides. Normal SPI programming verified. Text 4,932 B, const 412 B, data 164 B, BSS 72 B, binary 5,684 B, signature `3e2df57e`.
+
+An 87.009 s DbgA-triggered Logic 2 capture at 4 MS/s decoded 17 complete periodic reports from RTC 5.000 s through 85.009 s. UART announced 2x at 60.038 s Saleae time, just after the 60.019 s RTC report. All reports carried zero accumulated errors. Report intervals were 4.974–5.029 s. Driven LED wink onset medians changed from 3.004 s AppLed and 2.001 s SysLed before the transition to 1.503 s and 1.002 s afterward. Counts moved from AppLed 1–2 and SysLed 2–3 per report to AppLed 3–4 and SysLed 5. DbgB showed repeated sleep entries and returns. One startup frame was observed, with no unexpected restart or halt. No source changes or energy measurements. The logic trace was analyzed and recycled.
+
+</details>
+
+<details style="margin: 0.65em 0;">
+<summary style="font-size: 1.17em; padding: 0.25em 0;"><strong>7.4 — HelloBlinkerTickerButtonP: Interactive integrated application</strong></summary>
+
+**Accepted with a manual-restart timing limitation** · `2026-12-31T18:54:53-08:00`
+
+Stock `Ex03_HelloBlinkerTickerButtonP` ran on `ren.da1453x://DA14531_PRO_DK` with `ren.da1453x://default` and no overrides. The normal SPI load verified. Text 5,532 B, const 612 B, data 176 B, BSS 92 B, binary 6,496 B, signature `b90ccf13`.
+
+- **Rate cycling and automatic restart:** A 113.106 s DbgA-triggered capture at 4 MS/s measured D5 holds of 381.580, 715.069, 567.408, and 510.645 ms. Each produced one rate change, through 2×, 4×, 8×, and back to 1×. Driven AppLed and SysLed winks changed cadence. At 8× the effective quarter-second periods were about 251 ms. A 5.449 s hold stopped the tickers at 58.574 s, 2.034 s after press onset. The automatic rate-change ticker restarted them at 60.017 s, before a full stopped reporting window. Reporting continued at 1× with zero accumulated errors through the end.
+- **Sustained stop and manual restart:** A separate 55.065 s capture used a 3.600 s hold. The stop message arrived 2.034 s after press onset. Four settled reports at RTC 25, 30, 35, and 40 s showed rate 0× and zero AppLed/SysLed ticks while reporting continued. A 330.306 ms short press restarted at 1×. The next report followed the restart message by 345 ms, with one AppLed tick and zero SysLed ticks. The stock app printed `No sys ticks detected since last print` and emitted EOT. This demonstrates that the restart command took effect and that the application's no-tick guard can halt on a partial post-restart report window. Sustained operation after a manual restart was not demonstrated in this run.
+
+Bob accepted the combined evidence for this trial and requested L2 review of the timing-sensitive choreography and whether to use a controlled button actuator. Distinguish the initial transition report, coincident automatic restart, and the stock application's halt guard from a missed GPIO wake or duplicate button callback. A further capture was stopped at Bob's direction. No source changes or energy measurements. Analyzed the completed captures and recycled the scratch CSV.
+
+</details>
+
+<details style="margin: 0.65em 0;">
+<summary style="font-size: 1.17em; padding: 0.25em 0;"><strong>7.5 — SleepyRunnerP: Retained computation across sleep cycles</strong></summary>
+
+**Passed** · `2026-12-31T18:57:43-08:00`
+
+Stock `SleepyRunnerP` ran ten CoreMark iterations on `ren.da1453x://DA14531_PRO_DK` with `ren.da1453x://default` and no overrides. Normal SPI programming verified. Text 5,928 B, const 396 B, data 284 B, BSS 1,484 B, binary 6,784 B, signature `c367ec81`.
+
+A 15.128 s DbgA-triggered Logic 2 capture at 24 MS/s showed ten DbgD computation brackets and repeated Extended Sleep between bursts. DbgD widths were 38.472–38.502 ms, mean 38.486 ms. Burst start-to-start intervals were 995.255–1,002.285 ms, mean 999.942 ms. The burst mean was close to 38.486 ms per iteration for the continuous 7.1 Saleae interval.
+
+D0 decoded one CRC after each bracket: `e714, 72be, 2e87, 9f95, f24c, 9db0, 3413, ccd1, 7de8, fcaf`. All ten matched the earlier independent Renesas bring-up capture, and the last two matched Tour 102. Final `fcaf` matched ActiveRunnerP. D0 sent final `04`, and SysLed held high through the end of the trace. No source changes or energy measurements. Analyzed and recycled the scratch capture.
+
+Stage 7 functional qualification is complete for the default Renesas board and setup, with the accepted 7.4 manual-restart timing limitation.
+
+</details>
+
+</details>
