@@ -1,11 +1,12 @@
 name: RP2040 Runtime Qualification
 
-# Qualify every push to main; manual dispatch supports trusted development refs.
+# Automatic runs temporarily disabled due to Wokwi simulation quota.
+# Re-enable push triggers when sufficient simulation time is available.
 on:
-  push:
-    branches:
-      - main
-      - RC-*
+  # push:
+  #   branches:
+  #     - main
+  #     - RC-*
   workflow_dispatch:
     inputs:
       ref:

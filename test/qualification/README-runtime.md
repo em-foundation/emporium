@@ -47,7 +47,15 @@ node test/qualification/qualify-runtime.cjs --fixtures test/qualification/runtim
 * Continuous tests intentionally end at Wokwi exit 42. The button scenario
   must complete with exit 0 and independently pass console assertions.
   Ticker transition checks allow two reports for settling; the stopped phase
-  additionally requires zero counts on the last two reports.
+  additionally requires zero counts on the last two reports. The two autonomous
+  combination examples require 15 consecutive five-second report slots and
+  an automatic rate change at each observed aligned minute boundary. Either
+  ordering of the print and rate-change callbacks at a shared boundary is
+  accepted. Up to two transitions can occur in a 15-report capture when the
+  RTC survives reset (e.g. nRF54L15); rates, exact status text, mismatch flags
+  and zero firmware errors remain checked. Slot assignment uses the closest
+  scheduled five-second boundary; optional timing thresholds are unchanged.
+  The scripted button scenario retains its original phase expectations.
 * The CRC sequence for SleepyRunner is a candidate reference captured from
   the successful pilot; the algorithm CRCs, final CRC and documented execution
   time for ActiveRunner derive from Emporium's CoreMark tour. Performance

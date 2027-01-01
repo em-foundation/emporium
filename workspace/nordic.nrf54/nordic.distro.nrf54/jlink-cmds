@@ -4,6 +4,7 @@ Speed 4000
 Halt
 Erase
 LoadFile .out/main.out.hex
+RSetType 2
 Reset
 Go
 Exit
