@@ -564,6 +564,15 @@ Stock `Ex03_HelloBlinkerTickerButtonP` ran on `ren.da1453x://DA14531_PRO_DK` wit
 
 Bob accepted the combined evidence for this trial and requested L2 review of the timing-sensitive choreography and whether to use a controlled button actuator. Distinguish the initial transition report, coincident automatic restart, and the stock application's halt guard from a missed GPIO wake or duplicate button callback. A further capture was stopped at Bob's direction. No source changes or energy measurements. Analyzed the completed captures and recycled the scratch CSV.
 
+**Issue #51 follow-up** · `2027-01-01T14:19:10-08:00`
+
+Verified [the fix](https://github.com/em-foundation/emporium/issues/51) in both Combo Ex02 and Ex03 on GitHub dev and in the local dev checkout (dabed99bd5b895c8ed436f6fd1da61c48a0423ee). The no-tick halt has a two-report grace period after a rate change. Rebuilt only stock Ex03 for `ren.da1453x://DA14531_PRO_DK` with `ren.da1453x://default`, without overrides. Normal SPI programming verified. Text 5,580 B, const 656 B, data 176 B, BSS 92 B, binary 6,588 B, signature `cca55fa8`.
+
+- First 58.024 s Logic 2 trace: a 3,089.888 ms hold stopped the tickers and the 20 s and 25 s reports showed zero ticks. A 953.444 ms short press restarted at 1×. The first report came 1.183 s after the restart message and showed app 1, sys 1. Both LEDs continued winking, and six reports through the 55 s report showed zero accumulated errors and no EOT.
+- Second 58.001 s trace: a 3,096.760 ms hold stopped the tickers and the 25–40 s reports showed zero ticks. A 653.088 ms short press restarted at 1×. The first report came 3.604 s after the restart message and showed app 2, sys 2. Both LEDs continued winking and reporting through the end, with zero errors and no EOT.
+
+Sustained operation after manual restart was verified twice. Both first reports had at least one SysLed tick, so the earlier zero-SysLed report condition (345 ms after restart) was not reproduced with manual timing. The guard was verified by source inspection. Bob declined further precision-timed button attempts. The original observations above remain part of the record.
+
 </details>
 
 <details style="margin: 0.65em 0;">
