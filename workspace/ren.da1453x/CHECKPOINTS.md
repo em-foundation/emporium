@@ -593,7 +593,7 @@ Stage 7 functional qualification is complete for the default Renesas board and s
 </details>
 
 <details style="margin: 1em 0;">
-<summary style="font-size: 1.45em; padding: 0.25em 0;"><strong>Stage 8 — Performance and energy characterization</strong></summary>
+<summary style="font-size: 1.45em; padding: 0.25em 0;"><strong>Stage 8 — Power characterization</strong></summary>
 
 <details style="margin: 0.65em 0;">
 <summary style="font-size: 1.17em; padding: 0.25em 0;"><strong>8.1 — ActiveRunnerP: Nominal work power (WRK)</strong></summary>
@@ -619,8 +619,13 @@ EM•Scope 27.0.1 ran `grab --raw -PA -d 10 -v 3.0` at 100 kS/s with PPK2 ammete
 
 </details>
 
+</details>
+
+<details style="margin: 1em 0;">
+<summary style="font-size: 1.45em; padding: 0.25em 0;"><strong>Stage 9 — Energy benchmarking</strong></summary>
+
 <details style="margin: 0.65em 0;">
-<summary style="font-size: 1.17em; padding: 0.25em 0;"><strong>8.3 — CoreMarkC: Formal energy benchmark</strong></summary>
+<summary style="font-size: 1.17em; padding: 0.25em 0;"><strong>9.1 — CoreMarkC: Default configuration (required)</strong></summary>
 
 **Passed** · `2026-12-31T19:45:40-08:00`
 
@@ -628,7 +633,7 @@ Stock `em.mark.coremark/CoreMarkC` built for `ren.da1453x://DA14531_PRO_DK` with
 
 EM•Scope 27.0.1 used normal `grab -PA -d 10 -v 3.0` at 100 kS/s, PPK2 ammeter on the MCU high rail at daughterboard J2, with digital instrumentation disconnected and operator SW1 reset. Two initial attempts showed near-zero current and no events. The successful retry used `scan --trim 4 --event-window 50` and selected four 50 ms work windows starting at 5.249, 6.251, 7.253, and 8.255 s, spaced 1.002 s apart. Individual event energies were 98.1, 100.2, 98.1, and 98.1 µJ.
 
-| Metric | Existing ren-da1453x-sram-llvm | New checkpoint-8.3 |
+| Metric | Existing ren-da1453x-sram-llvm | New checkpoint-9.1 |
 |---|---:|---:|
 | Mean event energy | 99.665 µJ | 98.624 µJ |
 | Modeled sleep current | 1.073 µA | 1.026 µA |
@@ -638,7 +643,29 @@ EM•Scope 27.0.1 used normal `grab -PA -d 10 -v 3.0` at 100 kS/s, PPK2 ammeter 
 
 New event energy was 1.0% lower. The new modeled sleep current was close to the 8.2 raw plateau of 1.093 µA. Event scoring used a 50 ms periodic-work window; 8.1 measured a separate ten-iteration compute-only interval.
 
-The new result is stored alongside the existing capture at [checkpoint-8.3](ren.distro.da1453x/emscope-captures/checkpoint-8.3/), with the packaged recording, capture and analysis YAML, and program, board, setup, image sizes, and acquisition metadata. CLI scoring from the saved package reproduced both scores. Bob's EM•Builder screenshot showed both captures, four events each, and matching scores. The GUI header displayed a collection event window of 20 ms, while this capture's saved analysis and reproduced scores used 50 ms. The existing capture was preserved. Scratch captures were recycled. No source changes. Stage 8 complete.
+The new result is stored alongside the existing capture at [checkpoint-9.1](ren.distro.da1453x/emscope-captures/checkpoint-9.1/), with the packaged recording, capture and analysis YAML, and program, board, setup, image sizes, and acquisition metadata. CLI scoring from the saved package reproduced both scores. Bob's EM•Builder screenshot showed both captures, four events each, and matching scores. The GUI header displayed a collection event window of 20 ms, while this capture's saved analysis and reproduced scores used 50 ms. The existing capture was preserved. Scratch captures were recycled. No source changes. Default configuration qualification complete.
+
+</details>
+
+<details style="margin: 0.65em 0;">
+<summary style="font-size: 1.17em; padding: 0.25em 0;"><strong>9.2 — CoreMarkC: GCC</strong></summary>
+
+**Passed** · `2027-01-01T22:50:05.541Z` (capture timestamp)
+
+Stock `em.mark.coremark/CoreMarkC` on `ren.da1453x://DA14531_PRO_DK` with `ren.da1453x://sram-gcc`. The setup changes only the inherited compiler. No source changes or command-line property overrides. BlinkerP passed the GCC smoke test before CoreMarkC built and loaded. Image signature `7042b76f`.
+
+EM•Scope 27.0.1, PPK2 ammeter mode, 3.0 V nominal, 10 s at 100 kS/s, with operator SW1 reset. Two sandboxed attempts failed with an invalid COM handle. Direct serial access succeeded. The same `--trim 4 --event-window 50` as 9.1 scored four events starting at 5.03450, 6.03675, 7.03875, and 8.04100 s, about 1.002 s apart.
+
+| Metric | 9.1 LLVM | 9.2 GCC |
+|---|---:|---:|
+| Text / const / data / BSS (B) | 5,912 / 396 / 284 / 1,488 | 6,996 / 308 / 12 / 1,804 |
+| Mean event energy | 98.624 µJ | 119.872 µJ |
+| Modeled sleep current | 1.026 µA | 1.133 µA |
+| Modeled sleep power | 3.078 µW | 3.399 µW |
+| EM•eralds at 1 s | 9.12 | 7.52 |
+| EM•eralds at 10 s | 71.64 | 60.25 |
+
+GCC used 21.5% more energy per event. Both scores reproduced from the extracted [checkpoint-9.2 capture](ren.distro.da1453x/emscope-captures/checkpoint-9.2/).
 
 </details>
 

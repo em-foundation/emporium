@@ -1,27 +1,27 @@
 span:
-    offset: 420225
+    offset: 453450
     width: 400000
 events:
     -
-        offset: 470225
+        offset: 503450
         width: 5000
     -
-        offset: 570400
+        offset: 603675
         width: 5000
     -
-        offset: 670600
+        offset: 703875
         width: 5000
     -
-        offset: 770800
+        offset: 804100
         width: 5000
 excluded: []
 event_width: 5000
 sleep:
-    avg: 0.0000010406968990253063
-    std: 1.2892945402100942e-7
-    'off': 595225
+    avg: 0.0000011025620705993333
+    std: 1.6069491445195235e-7
+    'off': 628450
     width: 50000
 options:
     - '--trim 4'
     - '--event-window 50'
-version: 26.2.4
+version: 27.0.1
